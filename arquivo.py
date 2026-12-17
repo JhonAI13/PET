@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Fábrica e Validador do Estágio 0 (v2 - 6 Botões + Pulo Facilitado)
-Preserva 100% de compatibilidade com almas já nascidas no localStorage.
+Fábrica e Validador do Estágio 0 (v3 - Escolhas Infinitas nas Regras)
+REGRA INVIOLÁVEL: Não altera a Alma (alma_core.c, alma_core.wasm e soul no localStorage).
 """
 
 from __future__ import annotations
@@ -21,6 +21,9 @@ TESTS_DIR = ROOT / "tests"
 WORKFLOWS_DIR = ROOT / ".github" / "workflows"
 
 
+# ==============================================================================
+# A ALMA EM C — 100% INTOCADA (não alterada nem por atualização nem por IA)
+# ==============================================================================
 ALMA_CORE_C = r'''#include <stdint.h>
 #include <stddef.h>
 
@@ -198,20 +201,21 @@ INDEX_HTML = r'''<!DOCTYPE html>
   </header>
 
   <main class="dashboard">
-    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES -->
+    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES + FALA LIVRE -->
     <section class="panel active" data-tab="pet">
       <div class="card watch-card">
         <div class="watch-bezel">
           <div class="watch-screen" id="watchScreen">
             <div class="watch-header">
               <span id="watchClock">00:00</span>
+              <span id="watchTela" class="watch-tela">inicio</span>
               <span id="watchState">ATIVO</span>
             </div>
             <pre class="pet-face" id="petFace">( • ‿ • )</pre>
             <div class="pet-speech" id="petSpeech">Use ◀ ▶ para escolher e ✓ para confirmar.</div>
             <div class="watch-menu-bar" id="watchMenuBar">
               <span>◀</span>
-              <strong id="menuLabel">Oi / Carinho</strong>
+              <strong id="menuLabel">Carregando...</strong>
               <span>▶</span>
             </div>
           </div>
@@ -227,10 +231,25 @@ INDEX_HTML = r'''<!DOCTYPE html>
             <button class="hw-btn hw-power" id="btnPower" title="Ligar / Desligar Tela">⏻ Tela</button>
           </div>
         </div>
+
+        <!-- ATALHOS DAS OPÇÕES DEFINIDAS NAS REGRAS -->
+        <div class="quick-options-wrap">
+          <div class="quick-options-head">
+            <span>Opções desta tela (vêm das Regras)</span>
+            <span id="menuCounter">0/0</span>
+          </div>
+          <div class="quick-options" id="quickOptions"></div>
+        </div>
+
+        <!-- INTERAÇÃO LIVRE POR TEXTO -->
+        <div class="free-talk-row">
+          <input type="text" id="freeTextInput" placeholder="Diga qualquer coisa pro Pet..." />
+          <button class="btn primary" id="btnSendFree" type="button">Falar</button>
+        </div>
       </div>
 
       <div class="card soul-card">
-        <h3>Identidade &amp; Alma (C / WASM)</h3>
+        <h3>Identidade &amp; Alma (C / WASM — Intocável)</h3>
         <p class="muted" id="soulInfo">Carregando Alma...</p>
         <div class="btn-row">
           <button class="btn primary" id="btnBirth">Nascimento Único</button>
@@ -244,22 +263,36 @@ INDEX_HTML = r'''<!DOCTYPE html>
     <section class="panel" data-tab="rules">
       <div class="card">
         <div class="card-head">
-          <h3>Regras (DSL → Bytecode)</h3>
+          <h3>Regras Dinâmicas (DSL → Bytecode)</h3>
           <div class="btn-row">
-            <button class="btn ghost" id="btnLoadTemplate">Modelo 6 Botões</button>
-            <button class="btn secondary" id="btnCompileRun">Compilar &amp; Rodar</button>
+            <button class="btn ghost" id="btnLoadTemplate">Modelo Infinito</button>
+            <button class="btn secondary" id="btnCompileRun">Compilar &amp; Aplicar</button>
             <button class="btn primary" id="btnCopyPrompt">Copiar p/ IA</button>
           </div>
         </div>
+
+        <details class="help-details">
+          <summary>Como criar menus, submenus e falas infinitas nas Regras</summary>
+          <p class="muted">
+            • <code>ESTADO x = 0</code>: variável que fica salva entre cliques e pulos.<br/>
+            • <code>VAR y = 1</code>: variável temporária só desta execução.<br/>
+            • <code>SE tela == "inicio" ENTÃO</code> + <code>opcao("id", "Texto")</code>: define as opções do menu desta tela.<br/>
+            • <code>ir_para("subtela")</code> / <code>voltar()</code>: navega entre quantos submenus quiser.<br/>
+            • <code>SE acao == "fala_livre" E contem(texto, "cansado") ENTÃO</code>: responde ao que você digitar!<br/>
+            • Operadores: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>E</code>, <code>OU</code>, <code>NAO</code>, <code>+ - * / %</code>, <code>SENÃO SE</code>, <code>ENQUANTO</code>, <code>REPITA</code>.
+          </p>
+        </details>
+
         <textarea id="dslEditor" spellcheck="false"></textarea>
         <div class="compile-status" id="compileStatus">Pronto.</div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>Console do Motor &amp; Log</h3>
+          <h3>Console do Motor &amp; Estado</h3>
           <button class="btn ghost" id="btnClearLog">Limpar Log</button>
         </div>
+        <div class="mini-out" id="estadoView">ESTADO: —</div>
         <div class="log-box" id="motorLog"></div>
       </div>
     </section>
@@ -315,7 +348,7 @@ INDEX_HTML = r'''<!DOCTYPE html>
         <h3>Como funciona o Pulo (Sem Clones)</h3>
         <ol class="steps-list">
           <li><strong>No aparelho atual (ex: PC):</strong> você <em>Solta</em> o Pet. Este aparelho vira casinha vazia (<code>CORPO_VAZIO</code>).</li>
-          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma continua exatamente a mesma!</li>
+          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma, as Regras e o ESTADO vão juntos!</li>
         </ol>
       </div>
 
@@ -456,7 +489,7 @@ body {
 .dashboard {
   flex: 1;
   display: grid;
-  grid-template-columns: 380px 1fr 400px;
+  grid-template-columns: 390px 1fr 390px;
   gap: 14px;
   padding: 14px;
   max-width: 1920px;
@@ -495,7 +528,7 @@ code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--a
   border: 1px solid #1e3a2f;
   border-radius: 10px;
   padding: 12px;
-  min-height: 180px;
+  min-height: 185px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -510,15 +543,32 @@ code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--a
 .watch-screen.screen-off .watch-menu-bar,
 .watch-screen.screen-off .watch-header { opacity: 0.25; }
 
-.watch-header { display: flex; justify-content: space-between; font-size: 12px; color: #6ee7b7; font-family: monospace; }
+.watch-header {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: #6ee7b7; font-family: monospace; gap: 6px;
+}
+.watch-tela {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  padding: 1px 6px;
+  border-radius: 4px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .pet-face {
   font-family: monospace;
-  font-size: 26px;
+  font-size: 24px;
   text-align: center;
   color: #a7f3d0;
   margin: 8px 0;
+  white-space: pre-wrap;
 }
-.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; display: flex; align-items: center; justify-content: center; }
+.pet-speech {
+  font-size: 13px; color: #d1fae5; text-align: center; min-height: 38px;
+  display: flex; align-items: center; justify-content: center; line-height: 1.35;
+}
 .watch-menu-bar {
   display: flex;
   justify-content: space-between;
@@ -530,6 +580,13 @@ code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--a
   font-size: 12px;
   color: #6ee7b7;
   font-family: monospace;
+  gap: 8px;
+}
+.watch-menu-bar strong {
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .watch-buttons-6 {
@@ -546,24 +603,74 @@ code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--a
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  min-height: 46px;
+  min-height: 44px;
 }
 .hw-btn:active { transform: scale(0.96); }
 .hw-ok { background: #0f2e24; border-color: #10b981; color: #6ee7b7; }
 .hw-star { background: #1e1b4b; border-color: #6366f1; color: #c7d2fe; }
 .hw-power { background: #29151a; border-color: #ef4444; color: #fca5a5; }
 
+/* Atalhos rápidos das opções vindas da DSL */
+.quick-options-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quick-options-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quick-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+.opt-chip {
+  background: #0b1322;
+  color: var(--text);
+  border: 1px solid #263244;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.opt-chip.selected {
+  border-color: #10b981;
+  background: #0f2e24;
+  color: #6ee7b7;
+}
+
+/* Fala livre */
+.free-talk-row {
+  display: flex;
+  gap: 6px;
+}
+.free-talk-row input {
+  flex: 1;
+  background: #070a10;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 13px;
+  min-height: 42px;
+}
+
 /* Editor & Log */
 textarea#dslEditor {
   width: 100%;
-  min-height: 270px;
+  min-height: 330px;
   background: #070a10;
   color: #93c5fd;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
   resize: vertical;
 }
@@ -584,7 +691,7 @@ textarea#quickPkgBox {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px;
-  height: 190px;
+  height: 180px;
   overflow-y: auto;
   font-family: monospace;
   font-size: 12px;
@@ -759,7 +866,8 @@ HEATSHRINK_JS = r'''/*
 
 
 STORAGE_JS = r'''/*
- * storage.js - Persistencia Offline-First (Chaves preservadas 100%)
+ * storage.js - Persistencia Offline-First
+ * Chaves da Alma (SOUL_B64 e EMPTY_BODY) preservadas 100% intactas.
  */
 (function (global) {
   const KEYS = {
@@ -767,7 +875,8 @@ STORAGE_JS = r'''/*
     DSL: "pet_regras_dsl",
     LOG_EVENTS: "pet_log_events",
     EMPTY_BODY: "pet_corpo_vazio",
-    GH_CFG: "pet_gh_cfg"
+    GH_CFG: "pet_gh_cfg",
+    ESTADO_VARS: "pet_estado_vars"
   };
 
   function toB64(u8) {
@@ -789,10 +898,15 @@ STORAGE_JS = r'''/*
     return b64 ? fromB64(b64) : null;
   }
   function saveDSL(text) { localStorage.setItem(KEYS.DSL, text); }
+  function hasDSL() { return localStorage.getItem(KEYS.DSL) !== null; }
   function loadDSL(fallback) { return localStorage.getItem(KEYS.DSL) || fallback; }
   function saveLogs(arr) { localStorage.setItem(KEYS.LOG_EVENTS, JSON.stringify(arr.slice(-120))); }
   function loadLogs() {
     try { return JSON.parse(localStorage.getItem(KEYS.LOG_EVENTS) || "[]"); } catch { return []; }
+  }
+  function saveEstadoVars(obj) { localStorage.setItem(KEYS.ESTADO_VARS, JSON.stringify(obj || {})); }
+  function loadEstadoVars() {
+    try { return JSON.parse(localStorage.getItem(KEYS.ESTADO_VARS) || "{}"); } catch { return {}; }
   }
   function setEmptyBody(flag) { localStorage.setItem(KEYS.EMPTY_BODY, flag ? "1" : "0"); }
   function isEmptyBody() { return localStorage.getItem(KEYS.EMPTY_BODY) === "1"; }
@@ -800,6 +914,7 @@ STORAGE_JS = r'''/*
     localStorage.removeItem(KEYS.SOUL_B64);
     localStorage.removeItem(KEYS.DSL);
     localStorage.removeItem(KEYS.LOG_EVENTS);
+    localStorage.removeItem(KEYS.ESTADO_VARS);
     setEmptyBody(true);
   }
   function saveGitHubCfg(cfg) { localStorage.setItem(KEYS.GH_CFG, JSON.stringify(cfg)); }
@@ -810,8 +925,9 @@ STORAGE_JS = r'''/*
   global.PetStorage = {
     toB64, fromB64,
     saveSoulBytes, loadSoulBytes,
-    saveDSL, loadDSL,
+    saveDSL, hasDSL, loadDSL,
     saveLogs, loadLogs,
+    saveEstadoVars, loadEstadoVars,
     setEmptyBody, isEmptyBody, wipeLocalPet,
     saveGitHubCfg, loadGitHubCfg
   };
@@ -820,7 +936,10 @@ STORAGE_JS = r'''/*
 
 
 DSL_COMPILER_JS = r'''/*
- * dsl_compiler.js - Compilador DSL -> Bytecode Micro-VM
+ * dsl_compiler.js - Compilador DSL Dinamico -> Bytecode Micro-VM
+ * Suporta: ESTADO, VAR, SE/SENAO SE/SENAO/FIM, REPITA, ENQUANTO,
+ * expressoes completas (E, OU, NAO, ==, !=, <, >, <=, >=, + - * / %),
+ * opcao(id, rotulo), ir_para(tela), voltar(), respirar(), contem(), sorteio().
  */
 (function (global) {
   const OP = {
@@ -829,23 +948,99 @@ DSL_COMPILER_JS = r'''/*
     PUSH_STR: 0x02,
     LOAD_VAR: 0x03,
     STORE_VAR: 0x04,
-    ADD: 0x05,
-    SUB: 0x06,
-    EQ: 0x07,
-    LT: 0x08,
-    GT: 0x09,
-    JMP: 0x0A,
-    JMP_IF_FALSE: 0x0B,
-    CALL_FALAR: 0x0C,
-    CALL_ROSTO: 0x0D,
-    CALL_LOG: 0x0E,
-    CALL_SORTEIO: 0x0F
+    INIT_ESTADO: 0x05,
+    ADD: 0x06,
+    SUB: 0x07,
+    MUL: 0x08,
+    DIV: 0x09,
+    MOD: 0x0A,
+    EQ: 0x0B,
+    NEQ: 0x0C,
+    LT: 0x0D,
+    GT: 0x0E,
+    LTE: 0x0F,
+    GTE: 0x10,
+    AND: 0x11,
+    OR: 0x12,
+    NOT: 0x13,
+    JMP: 0x14,
+    JMP_IF_FALSE: 0x15,
+    CALL_FALAR: 0x16,
+    CALL_ROSTO: 0x17,
+    CALL_LOG: 0x18,
+    CALL_SORTEIO: 0x19,
+    CALL_OPCAO: 0x1A,
+    CALL_IR_PARA: 0x1B,
+    CALL_VOLTAR: 0x1C,
+    CALL_RESPIRAR: 0x1D,
+    CALL_CONTEM: 0x1E
   };
+
+  function tokenize(input) {
+    const tokens = [];
+    let i = 0;
+    while (i < input.length) {
+      const ch = input[i];
+      if (/\s/.test(ch)) { i++; continue; }
+
+      if (ch === '"') {
+        let s = "";
+        i++;
+        while (i < input.length && input[i] !== '"') {
+          if (input[i] === "\\" && i + 1 < input.length) {
+            i++;
+            s += input[i] === "n" ? "\n" : input[i];
+          } else {
+            s += input[i];
+          }
+          i++;
+        }
+        if (input[i] !== '"') throw new Error("Aspas não fechadas em: " + input);
+        i++;
+        tokens.push({ type: "STR", val: s });
+        continue;
+      }
+
+      const two = input.slice(i, i + 2);
+      if (["==", "!=", "<=", ">=", "&&", "||"].includes(two)) {
+        tokens.push({ type: "OP", val: two });
+        i += 2;
+        continue;
+      }
+
+      if ("<>+-*/%!(),".includes(ch)) {
+        tokens.push({ type: "OP", val: ch });
+        i++;
+        continue;
+      }
+
+      if (/[0-9]/.test(ch)) {
+        let num = "";
+        while (i < input.length && /[0-9]/.test(input[i])) num += input[i++];
+        tokens.push({ type: "NUM", val: parseInt(num, 10) });
+        continue;
+      }
+
+      if (/[a-zA-Z_À-ÿ]/.test(ch)) {
+        let id = "";
+        while (i < input.length && /[a-zA-Z0-9_À-ÿ]/.test(input[i])) id += input[i++];
+        if (id === "E") tokens.push({ type: "OP", val: "&&" });
+        else if (id === "OU") tokens.push({ type: "OP", val: "||" });
+        else if (id === "NAO" || id === "NÃO") tokens.push({ type: "OP", val: "!" });
+        else tokens.push({ type: "ID", val: id });
+        continue;
+      }
+
+      throw new Error("Caractere inválido na expressão: " + ch);
+    }
+    return tokens;
+  }
 
   function compile(source) {
     const lines = source.split(/\r?\n/);
     const strings = [];
     const vars = {};
+    const persistNames = new Set();
     let nextVarId = 0;
     const code = [];
     const blockStack = [];
@@ -854,104 +1049,324 @@ DSL_COMPILER_JS = r'''/*
       if (!(name in vars)) vars[name] = nextVarId++;
       return vars[name];
     }
+
     function addStr(s) {
       const idx = strings.indexOf(s);
       if (idx >= 0) return idx;
       strings.push(s);
       return strings.length - 1;
     }
-    function emit(op, ...args) { code.push(op, ...args); }
+
+    function emit(op) { code.push(op); }
     function emitU16(val) { code.push(val & 0xff, (val >>> 8) & 0xff); }
+    function emitI32(val) {
+      const n = val | 0;
+      code.push(n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff);
+    }
+    function patchU16(pos, target) {
+      code[pos] = target & 0xff;
+      code[pos + 1] = (target >>> 8) & 0xff;
+    }
+
+    function parseTokens(tokens) {
+      let pos = 0;
+      const peek = () => tokens[pos];
+      const next = () => tokens[pos++];
+
+      function parseOr() {
+        let ok = parseAnd();
+        while (peek() && peek().type === "OP" && peek().val === "||") {
+          next();
+          parseAnd();
+          emit(OP.OR);
+        }
+        return ok;
+      }
+
+      function parseAnd() {
+        let ok = parseNot();
+        while (peek() && peek().type === "OP" && peek().val === "&&") {
+          next();
+          parseNot();
+          emit(OP.AND);
+        }
+        return ok;
+      }
+
+      function parseNot() {
+        if (peek() && peek().type === "OP" && peek().val === "!") {
+          next();
+          parseNot();
+          emit(OP.NOT);
+          return true;
+        }
+        return parseCmp();
+      }
+
+      function parseCmp() {
+        let ok = parseAdd();
+        while (peek() && peek().type === "OP" && ["==", "!=", "<", ">", "<=", ">="].includes(peek().val)) {
+          const op = next().val;
+          parseAdd();
+          const map = { "==": OP.EQ, "!=": OP.NEQ, "<": OP.LT, ">": OP.GT, "<=": OP.LTE, ">=": OP.GTE };
+          emit(map[op]);
+        }
+        return ok;
+      }
+
+      function parseAdd() {
+        let ok = parseMul();
+        while (peek() && peek().type === "OP" && (peek().val === "+" || peek().val === "-")) {
+          const op = next().val;
+          parseMul();
+          emit(op === "+" ? OP.ADD : OP.SUB);
+        }
+        return ok;
+      }
+
+      function parseMul() {
+        let ok = parseUnary();
+        while (peek() && peek().type === "OP" && (peek().val === "*" || peek().val === "/" || peek().val === "%")) {
+          const op = next().val;
+          parseUnary();
+          emit(op === "*" ? OP.MUL : op === "/" ? OP.DIV : OP.MOD);
+        }
+        return ok;
+      }
+
+      function parseUnary() {
+        if (peek() && peek().type === "OP" && peek().val === "-") {
+          next();
+          emit(OP.PUSH_NUM); emitI32(0);
+          parseUnary();
+          emit(OP.SUB);
+          return true;
+        }
+        return parsePrimary();
+      }
+
+      function parsePrimary() {
+        const t = peek();
+        if (!t) throw new Error("Expressão incompleta.");
+        if (t.type === "NUM") {
+          next();
+          emit(OP.PUSH_NUM); emitI32(t.val);
+          return true;
+        }
+        if (t.type === "STR") {
+          next();
+          emit(OP.PUSH_STR); emitU16(addStr(t.val));
+          return true;
+        }
+        if (t.type === "OP" && t.val === "(") {
+          next();
+          parseOr();
+          if (!peek() || peek().val !== ")") throw new Error("Parêntese ')' faltando.");
+          next();
+          return true;
+        }
+        if (t.type === "ID") {
+          next();
+          if (peek() && peek().type === "OP" && peek().val === "(") {
+            next();
+            const args = [];
+            if (!peek() || peek().val !== ")") {
+              while (true) {
+                parseOr();
+                args.push(1);
+                if (peek() && peek().type === "OP" && peek().val === ",") { next(); continue; }
+                break;
+              }
+            }
+            if (!peek() || peek().val !== ")") throw new Error("Parêntese ')' faltando em " + t.val);
+            next();
+            if (t.val === "sorteio") {
+              if (args.length !== 2) throw new Error("sorteio(min, max) exige 2 argumentos.");
+              emit(OP.CALL_SORTEIO);
+            } else if (t.val === "contem") {
+              if (args.length !== 2) throw new Error("contem(texto, trecho) exige 2 argumentos.");
+              emit(OP.CALL_CONTEM);
+            } else {
+              throw new Error("Função desconhecida em expressão: " + t.val);
+            }
+            return true;
+          }
+          emit(OP.LOAD_VAR); emitU16(getVarId(t.val));
+          return true;
+        }
+        throw new Error("Token inesperado: " + t.val);
+      }
+
+      return { parseOr, hasMore: () => pos < tokens.length };
+    }
 
     function compileExpr(expr) {
-      expr = expr.trim();
-      if (/^".*"$/.test(expr)) { emit(OP.PUSH_STR, addStr(expr.slice(1, -1))); return; }
-      const sortMatch = expr.match(/^sorteio\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
-      if (sortMatch) {
-        emit(OP.PUSH_NUM); emitU16(parseInt(sortMatch[1], 10));
-        emit(OP.PUSH_NUM); emitU16(parseInt(sortMatch[2], 10));
-        emit(OP.CALL_SORTEIO);
+      const tokens = tokenize(expr);
+      if (!tokens.length) throw new Error("Expressão vazia.");
+      const p = parseTokens(tokens);
+      p.parseOr();
+      if (p.hasMore()) throw new Error("Trecho inesperado na expressão: " + expr);
+    }
+
+    function compileCallArgs(argsStr, expectedCount, fnName) {
+      const tokens = tokenize(argsStr);
+      if (expectedCount === 0) {
+        if (tokens.length > 0) throw new Error(fnName + "() não aceita argumentos.");
         return;
       }
-      const binMatch = expr.match(/^(.+?)\s*(==|<|>|\+|-)\s*(.+)$/);
-      if (binMatch) {
-        compileExpr(binMatch[1]);
-        compileExpr(binMatch[3]);
-        const opMap = { "==": OP.EQ, "<": OP.LT, ">": OP.GT, "+": OP.ADD, "-": OP.SUB };
-        emit(opMap[binMatch[2]]);
+      const p = parseTokens(tokens);
+      let count = 0;
+      if (tokens.length > 0) {
+        while (true) {
+          p.parseOr();
+          count++;
+          // Verifica virgula restante manualmente via re-consumo
+          break;
+        }
+      }
+      // Re-parse completo por virgulas usando parser de lista
+      code.length -= 0; // no-op
+    }
+
+    function compileArgList(argsStr, expectedCount, fnName) {
+      const tokens = tokenize(argsStr);
+      if (expectedCount === 0) {
+        if (tokens.length > 0) throw new Error(fnName + "() não aceita argumentos.");
         return;
       }
-      if (/^\d+$/.test(expr)) { emit(OP.PUSH_NUM); emitU16(parseInt(expr, 10)); return; }
-      if (/^[a-zA-Z_]\w*$/.test(expr)) { emit(OP.LOAD_VAR, getVarId(expr)); return; }
-      throw new Error("Expressão inválida: " + expr);
+      let pos = 0;
+      let count = 0;
+      // Divide tokens no nivel de parenteses 0 por virgula
+      let depth = 0;
+      let start = 0;
+      const groups = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t.type === "OP" && t.val === "(") depth++;
+        else if (t.type === "OP" && t.val === ")") depth--;
+        else if (t.type === "OP" && t.val === "," && depth === 0) {
+          groups.push(tokens.slice(start, i));
+          start = i + 1;
+        }
+      }
+      if (tokens.length > 0) groups.push(tokens.slice(start));
+      if (groups.length !== expectedCount) {
+        throw new Error(`${fnName} espera ${expectedCount} argumento(s), recebeu ${groups.length}.`);
+      }
+      for (const g of groups) {
+        if (!g.length) throw new Error("Argumento vazio em " + fnName);
+        const p = parseTokens(g);
+        p.parseOr();
+        if (p.hasMore()) throw new Error("Erro de sintaxe nos argumentos de " + fnName);
+        count++;
+      }
+      void pos; void count;
     }
 
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i].trim();
       if (!raw || raw.startsWith("#") || raw.startsWith("//")) continue;
+      const ln = i + 1;
 
-      let m;
-      if ((m = raw.match(/^VAR\s+([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
-      } else if ((m = raw.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
-      } else if ((m = raw.match(/^SE\s+(.+?)\s+ENT[ÃA]O$/i))) {
-        compileExpr(m[1]);
-        emit(OP.JMP_IF_FALSE);
-        const patchPos = code.length;
-        emitU16(0);
-        blockStack.push({ type: "IF", patchPos });
-      } else if (/^SEN[ÃA]O$/i.test(raw)) {
-        const top = blockStack[blockStack.length - 1];
-        if (!top || top.type !== "IF") throw new Error("SENÃO sem SE na linha " + (i + 1));
-        emit(OP.JMP);
-        const elseEndPatch = code.length;
-        emitU16(0);
-        const target = code.length;
-        code[top.patchPos] = target & 0xff;
-        code[top.patchPos + 1] = (target >>> 8) & 0xff;
-        top.patchPos = elseEndPatch;
-      } else if ((m = raw.match(/^REPITA\s+(\d+)$/i))) {
-        const count = parseInt(m[1], 10);
-        const loopVar = getVarId("__rep_" + i);
-        emit(OP.PUSH_NUM); emitU16(count);
-        emit(OP.STORE_VAR, loopVar);
-        const startIp = code.length;
-        emit(OP.LOAD_VAR, loopVar);
-        emit(OP.PUSH_NUM); emitU16(0);
-        emit(OP.GT);
-        emit(OP.JMP_IF_FALSE);
-        const exitPatch = code.length;
-        emitU16(0);
-        blockStack.push({ type: "LOOP", startIp, exitPatch, loopVar });
-      } else if (/^FIM$/i.test(raw)) {
-        const top = blockStack.pop();
-        if (!top) throw new Error("FIM sobrando na linha " + (i + 1));
-        if (top.type === "IF") {
-          const target = code.length;
-          code[top.patchPos] = target & 0xff;
-          code[top.patchPos + 1] = (target >>> 8) & 0xff;
-        } else if (top.type === "LOOP") {
-          emit(OP.LOAD_VAR, top.loopVar);
-          emit(OP.PUSH_NUM); emitU16(1);
-          emit(OP.SUB);
-          emit(OP.STORE_VAR, top.loopVar);
-          emit(OP.JMP); emitU16(top.startIp);
-          const target = code.length;
-          code[top.exitPatch] = target & 0xff;
-          code[top.exitPatch + 1] = (target >>> 8) & 0xff;
+      try {
+        let m;
+        if ((m = raw.match(/^SEN[ÃA]O\s+SE\s+(.+?)\s+ENT[ÃA]O$/i))) {
+          const top = blockStack[blockStack.length - 1];
+          if (!top || top.type !== "IF" || top.patchPos === null) {
+            throw new Error("SENÃO SE sem SE correspondente.");
+          }
+          emit(OP.JMP);
+          const endPatch = code.length;
+          emitU16(0);
+          top.endPatches.push(endPatch);
+          patchU16(top.patchPos, code.length);
+          compileExpr(m[1]);
+          emit(OP.JMP_IF_FALSE);
+          top.patchPos = code.length;
+          emitU16(0);
+        } else if (/^SEN[ÃA]O$/i.test(raw)) {
+          const top = blockStack[blockStack.length - 1];
+          if (!top || top.type !== "IF" || top.patchPos === null) {
+            throw new Error("SENÃO sem SE correspondente.");
+          }
+          emit(OP.JMP);
+          const endPatch = code.length;
+          emitU16(0);
+          top.endPatches.push(endPatch);
+          patchU16(top.patchPos, code.length);
+          top.patchPos = null;
+        } else if ((m = raw.match(/^SE\s+(.+?)\s+ENT[ÃA]O$/i))) {
+          compileExpr(m[1]);
+          emit(OP.JMP_IF_FALSE);
+          const patchPos = code.length;
+          emitU16(0);
+          blockStack.push({ type: "IF", patchPos, endPatches: [] });
+        } else if ((m = raw.match(/^REPITA\s+(.+)$/i))) {
+          compileExpr(m[1]);
+          const loopVar = getVarId("__rep_" + ln);
+          emit(OP.STORE_VAR); emitU16(loopVar);
+          const startIp = code.length;
+          emit(OP.LOAD_VAR); emitU16(loopVar);
+          emit(OP.PUSH_NUM); emitI32(0);
+          emit(OP.GT);
+          emit(OP.JMP_IF_FALSE);
+          const exitPatch = code.length;
+          emitU16(0);
+          blockStack.push({ type: "LOOP", startIp, exitPatch, loopVar });
+        } else if ((m = raw.match(/^ENQUANTO\s+(.+?)(?:\s+FA[ÇC]A)?$/i))) {
+          const startIp = code.length;
+          compileExpr(m[1]);
+          emit(OP.JMP_IF_FALSE);
+          const exitPatch = code.length;
+          emitU16(0);
+          blockStack.push({ type: "WHILE", startIp, exitPatch });
+        } else if (/^FIM$/i.test(raw)) {
+          const top = blockStack.pop();
+          if (!top) throw new Error("FIM sobrando.");
+          if (top.type === "IF") {
+            if (top.patchPos !== null) patchU16(top.patchPos, code.length);
+            for (const p of top.endPatches) patchU16(p, code.length);
+          } else if (top.type === "LOOP") {
+            emit(OP.LOAD_VAR); emitU16(top.loopVar);
+            emit(OP.PUSH_NUM); emitI32(1);
+            emit(OP.SUB);
+            emit(OP.STORE_VAR); emitU16(top.loopVar);
+            emit(OP.JMP); emitU16(top.startIp);
+            patchU16(top.exitPatch, code.length);
+          } else if (top.type === "WHILE") {
+            emit(OP.JMP); emitU16(top.startIp);
+            patchU16(top.exitPatch, code.length);
+          }
+        } else if ((m = raw.match(/^ESTADO\s+([a-zA-Z_À-ÿ][\wÀ-ÿ]*)\s*=\s*(.+)$/))) {
+          persistNames.add(m[1]);
+          compileExpr(m[2]);
+          emit(OP.INIT_ESTADO); emitU16(getVarId(m[1]));
+        } else if ((m = raw.match(/^VAR\s+([a-zA-Z_À-ÿ][\wÀ-ÿ]*)\s*=\s*(.+)$/))) {
+          compileExpr(m[2]);
+          emit(OP.STORE_VAR); emitU16(getVarId(m[1]));
+        } else if ((m = raw.match(/^([a-zA-Z_À-ÿ][\wÀ-ÿ]*)\s*\((.*)\)$/))) {
+          const fn = m[1];
+          const argsStr = m[2];
+          if (fn === "falar") { compileArgList(argsStr, 1, fn); emit(OP.CALL_FALAR); }
+          else if (fn === "rosto") { compileArgList(argsStr, 1, fn); emit(OP.CALL_ROSTO); }
+          else if (fn === "log") { compileArgList(argsStr, 1, fn); emit(OP.CALL_LOG); }
+          else if (fn === "opcao") { compileArgList(argsStr, 2, fn); emit(OP.CALL_OPCAO); }
+          else if (fn === "ir_para") { compileArgList(argsStr, 1, fn); emit(OP.CALL_IR_PARA); }
+          else if (fn === "voltar") { compileArgList(argsStr, 0, fn); emit(OP.CALL_VOLTAR); }
+          else if (fn === "respirar") { compileArgList(argsStr, 0, fn); emit(OP.CALL_RESPIRAR); }
+          else throw new Error("Comando desconhecido: " + fn);
+        } else if ((m = raw.match(/^([a-zA-Z_À-ÿ][\wÀ-ÿ]*)\s*=\s*(.+)$/))) {
+          compileExpr(m[2]);
+          emit(OP.STORE_VAR); emitU16(getVarId(m[1]));
+        } else {
+          throw new Error("Comando desconhecido: " + raw);
         }
-      } else if ((m = raw.match(/^falar\((.+)\)$/))) {
-        compileExpr(m[1]); emit(OP.CALL_FALAR);
-      } else if ((m = raw.match(/^rosto\((.+)\)$/))) {
-        compileExpr(m[1]); emit(OP.CALL_ROSTO);
-      } else if ((m = raw.match(/^log\((.+)\)$/))) {
-        compileExpr(m[1]); emit(OP.CALL_LOG);
-      } else {
-        throw new Error("Comando desconhecido na linha " + (i + 1) + ": " + raw);
+      } catch (e) {
+        throw new Error(`Linha ${ln}: ${e.message}`);
       }
     }
-    if (blockStack.length > 0) throw new Error("Bloco SE/REPITA sem FIM.");
+
+    if (blockStack.length > 0) throw new Error("Bloco SE/REPITA/ENQUANTO sem FIM.");
     emit(OP.HALT);
 
     const strBytes = new TextEncoder().encode(strings.join("\0"));
@@ -965,7 +1380,15 @@ DSL_COMPILER_JS = r'''/*
     full.set(header, 0);
     full.set(code, 4);
     full.set(strBytes, 4 + code.length);
-    return { OP, code: new Uint8Array(code), strings, varMap: vars, packed: full };
+
+    return {
+      OP,
+      code: new Uint8Array(code),
+      strings,
+      varMap: vars,
+      persistNames: Array.from(persistNames),
+      packed: full
+    };
   }
 
   global.DSLCompiler = { OP, compile };
@@ -975,19 +1398,32 @@ DSL_COMPILER_JS = r'''/*
 
 MOTOR_EXECUTOR_JS = r'''/*
  * motor_executor.js - Motor Executor Simples (Estagio 0 -> C++ ESP32)
+ * Obedece 100% o bytecode das Regras, consulta a Alma para sorteios
+ * e mantem variaveis ESTADO persistentes.
  */
 (function (global) {
-  const MAX_GAS = 500;
+  const MAX_GAS = 2000;
 
-  function run(compiled, hooks, initialVars = {}) {
+  function normText(s) {
+    return String(s || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function run(compiled, hooks, initialVars = {}, persistState = {}, options = {}) {
     const { OP } = global.DSLCompiler;
     const code = compiled.code;
     const strings = compiled.strings;
     const stack = [];
     const vars = {};
+    const menuMode = !!options.menuMode;
 
     if (compiled.varMap) {
-      for (const [k, v] of Object.entries(initialVars)) {
+      for (const [k, v] of Object.entries(persistState || {})) {
+        if (k in compiled.varMap) vars[compiled.varMap[k]] = v;
+      }
+      for (const [k, v] of Object.entries(initialVars || {})) {
         if (k in compiled.varMap) vars[compiled.varMap[k]] = v;
       }
     }
@@ -1001,38 +1437,117 @@ MOTOR_EXECUTOR_JS = r'''/*
       return v;
     }
 
+    function readI32() {
+      const v = code[ip] | (code[ip + 1] << 8) | (code[ip + 2] << 16) | (code[ip + 3] << 24);
+      ip += 4;
+      return v;
+    }
+
+    function commitEstado() {
+      if (menuMode || !compiled.persistNames || !compiled.varMap) return;
+      for (const name of compiled.persistNames) {
+        const id = compiled.varMap[name];
+        if (id in vars) persistState[name] = vars[id];
+      }
+    }
+
     while (ip < code.length) {
       if (++gas > MAX_GAS) {
-        hooks.onLog("WATCHDOG: limite de 500 instruções atingido!");
+        if (!menuMode && hooks.onLog) hooks.onLog("WATCHDOG: limite de " + MAX_GAS + " instruções atingido!");
         break;
       }
       const op = code[ip++];
       switch (op) {
-        case OP.HALT: return { gas };
-        case OP.PUSH_NUM: stack.push(readU16()); break;
-        case OP.PUSH_STR: stack.push(strings[code[ip++]] || ""); break;
-        case OP.LOAD_VAR: stack.push(vars[code[ip++]] ?? 0); break;
-        case OP.STORE_VAR: vars[code[ip++]] = stack.pop(); break;
+        case OP.HALT:
+          commitEstado();
+          return { gas };
+        case OP.PUSH_NUM: stack.push(readI32()); break;
+        case OP.PUSH_STR: stack.push(strings[readU16()] ?? ""); break;
+        case OP.LOAD_VAR: stack.push(vars[readU16()] ?? 0); break;
+        case OP.STORE_VAR: vars[readU16()] = stack.pop(); break;
+        case OP.INIT_ESTADO: {
+          const vid = readU16();
+          const defVal = stack.pop();
+          if (!(vid in vars)) vars[vid] = defVal;
+          break;
+        }
         case OP.ADD: { const b = stack.pop(), a = stack.pop(); stack.push(a + b); break; }
         case OP.SUB: { const b = stack.pop(), a = stack.pop(); stack.push(a - b); break; }
+        case OP.MUL: { const b = stack.pop(), a = stack.pop(); stack.push(a * b); break; }
+        case OP.DIV: { const b = stack.pop(), a = stack.pop(); stack.push(b === 0 ? 0 : Math.trunc(a / b)); break; }
+        case OP.MOD: { const b = stack.pop(), a = stack.pop(); stack.push(b === 0 ? 0 : a % b); break; }
         case OP.EQ:  { const b = stack.pop(), a = stack.pop(); stack.push(a === b ? 1 : 0); break; }
+        case OP.NEQ: { const b = stack.pop(), a = stack.pop(); stack.push(a !== b ? 1 : 0); break; }
         case OP.LT:  { const b = stack.pop(), a = stack.pop(); stack.push(a < b ? 1 : 0); break; }
         case OP.GT:  { const b = stack.pop(), a = stack.pop(); stack.push(a > b ? 1 : 0); break; }
+        case OP.LTE: { const b = stack.pop(), a = stack.pop(); stack.push(a <= b ? 1 : 0); break; }
+        case OP.GTE: { const b = stack.pop(), a = stack.pop(); stack.push(a >= b ? 1 : 0); break; }
+        case OP.AND: { const b = stack.pop(), a = stack.pop(); stack.push((a && b) ? 1 : 0); break; }
+        case OP.OR:  { const b = stack.pop(), a = stack.pop(); stack.push((a || b) ? 1 : 0); break; }
+        case OP.NOT: { const a = stack.pop(); stack.push(!a ? 1 : 0); break; }
         case OP.JMP: ip = readU16(); break;
         case OP.JMP_IF_FALSE: { const t = readU16(); if (!stack.pop()) ip = t; break; }
-        case OP.CALL_FALAR: hooks.onFalar(String(stack.pop())); break;
-        case OP.CALL_ROSTO: hooks.onRosto(String(stack.pop())); break;
-        case OP.CALL_LOG:   hooks.onLog(String(stack.pop())); break;
+        case OP.CALL_FALAR: {
+          const msg = String(stack.pop());
+          if (!menuMode && hooks.onFalar) hooks.onFalar(msg);
+          break;
+        }
+        case OP.CALL_ROSTO: {
+          const face = String(stack.pop());
+          if (!menuMode && hooks.onRosto) hooks.onRosto(face);
+          break;
+        }
+        case OP.CALL_LOG: {
+          const msg = String(stack.pop());
+          if (!menuMode && hooks.onLog) hooks.onLog(msg);
+          break;
+        }
         case OP.CALL_SORTEIO: {
-          const max = stack.pop(), min = stack.pop();
-          stack.push(hooks.onSorteio(min, max));
+          const max = Number(stack.pop()), min = Number(stack.pop());
+          stack.push(menuMode ? min : hooks.onSorteio(min, max));
+          break;
+        }
+        case OP.CALL_OPCAO: {
+          const label = String(stack.pop());
+          const id = String(stack.pop());
+          if (hooks.onOpcao) hooks.onOpcao(id, label);
+          break;
+        }
+        case OP.CALL_IR_PARA: {
+          const targetTela = String(stack.pop());
+          if (!menuMode && hooks.onIrPara) {
+            hooks.onIrPara(targetTela);
+            if (compiled.varMap && "tela" in compiled.varMap) {
+              vars[compiled.varMap["tela"]] = targetTela;
+            }
+          }
+          break;
+        }
+        case OP.CALL_VOLTAR: {
+          if (!menuMode && hooks.onVoltar) {
+            const newTela = hooks.onVoltar();
+            if (compiled.varMap && "tela" in compiled.varMap && newTela !== undefined) {
+              vars[compiled.varMap["tela"]] = newTela;
+            }
+          }
+          break;
+        }
+        case OP.CALL_RESPIRAR: {
+          if (!menuMode && hooks.onRespirar) hooks.onRespirar();
+          break;
+        }
+        case OP.CALL_CONTEM: {
+          const needle = normText(stack.pop());
+          const hay = normText(stack.pop());
+          stack.push(needle && hay.includes(needle) ? 1 : 0);
           break;
         }
         default:
-          hooks.onLog("Opcode inválido: " + op);
+          if (hooks.onLog) hooks.onLog("Opcode inválido: " + op);
           return { gas };
       }
     }
+    commitEstado();
     return { gas };
   }
 
@@ -1194,73 +1709,385 @@ GITHUB_JUMP_JS = r'''/*
 
 
 APP_JS = r'''/*
- * app.js - Orquestrador Estagio 0 v2 (6 Botoes + Menu + Respiracao + Pulo Facil)
+ * app.js - Orquestrador Estagio 0 v3 (Escolhas Infinitas nas Regras + Alma Intocavel)
  */
 (async function () {
-  const TEMPLATE_6_BOTOES = `# Regras 6 Botões do Pet-Relógio (Estágio 0)
-# Variável "acao" recebe o item escolhido no menu com ◀ ▶ ✓
-SE acao == "carinho" ENTÃO
-  rosto("( ^ ▽ ^ ) ♥")
-  falar("Que bom te ver por aqui!")
-  log("Ação: carinho")
+  const TEMPLATE_INFINITO = `# === REGRAS INFINITAS DO PET-RELÓGIO ===
+# Tudo o que aparece no menu e nas conversas mora AQUI.
+# Variáveis ESTADO ficam salvas entre cliques e viajam no Pulo!
+ESTADO carinho = 3
+ESTADO energia = 8
+ESTADO humor = 6
+ESTADO agua_hoje = 0
+ESTADO interacoes = 0
+ESTADO ultimo_tema = "inicio"
+
+# === 1. DEFINIÇÃO DOS MENUS E SUBMENUS POR "tela" ===
+SE tela == "inicio" ENTÃO
+  opcao("ir_sentimentos", "Sentimentos ▶")
+  opcao("ir_dia", "Dia & Trabalho ▶")
+  opcao("ir_cuidar", "Cuidar do Pet ▶")
+  opcao("ir_brincar", "Jogos & Sorte ▶")
+  opcao("ver_status", "Como estamos?")
+  opcao("respirar_agora", "★ Respirar 4-4-4")
+  SE energia < 3 ENTÃO
+    opcao("c_descanso", "⚡ Cochilo urgente!")
+  FIM
 FIM
-SE acao == "triste" ENTÃO
-  rosto("( ; ‿ ; )")
-  falar("Tô com você. Aperte ★ se quiser respirar.")
-  log("Ação: triste")
+
+SE tela == "sentimentos" ENTÃO
+  opcao("s_feliz", "Tô feliz!")
+  opcao("s_triste", "Tô triste")
+  opcao("s_ansioso", "Tô ansioso")
+  opcao("s_cansado", "Tô exausto")
+  opcao("s_orgulho", "Fiz algo legal!")
+  opcao("s_erro", "Fiz besteira")
+  opcao("s_paz", "Tô em paz")
+  opcao("cmd_voltar", "↩ Voltar")
 FIM
-SE acao == "ansioso" ENTÃO
+
+SE tela == "dia" ENTÃO
+  opcao("d_agua", "Bebi água (" + agua_hoje + " hoje)")
+  opcao("d_pausa", "Pausa de 2 min")
+  opcao("d_foco", "Modo Foco")
+  opcao("d_pesado", "Dia pesado...")
+  opcao("cmd_voltar", "↩ Voltar")
+FIM
+
+SE tela == "cuidar" ENTÃO
+  opcao("c_carinho", "Fazer carinho ♥")
+  opcao("c_energia", "Dar lanche (+energia)")
+  opcao("c_descanso", "Tirar cochilo")
+  opcao("c_pensar", "O que você pensa?")
+  opcao("cmd_voltar", "↩ Voltar")
+FIM
+
+SE tela == "brincar" ENTÃO
+  opcao("b_dado", "Rolar dado (1-6)")
+  opcao("b_moeda", "Cara ou Coroa")
+  opcao("b_oraculo", "Conselho da Alma")
+  opcao("b_sorte", "Número da sorte")
+  opcao("cmd_voltar", "↩ Voltar")
+FIM
+
+# === 2. NAVEGAÇÃO ENTRE SUBMENUS ===
+SE acao == "ir_sentimentos" ENTÃO
+  ir_para("sentimentos")
+  rosto("( • ‿ • )")
+  falar("Como você está por dentro agora?")
+FIM
+
+SE acao == "ir_dia" ENTÃO
+  ir_para("dia")
   rosto("( • _ • )")
-  falar("Devagar. Um passo de cada vez.")
-  log("Ação: ansioso")
+  falar("Como anda seu ritmo hoje?")
 FIM
-SE acao == "legal" ENTÃO
+
+SE acao == "ir_cuidar" ENTÃO
+  ir_para("cuidar")
+  rosto("( ^ ‿ ^ )")
+  falar("Energia: " + energia + " | Carinho: " + carinho)
+FIM
+
+SE acao == "ir_brincar" ENTÃO
+  ir_para("brincar")
+  rosto("★ ( • ▽ • ) ★")
+  falar("Sorteios regidos direto pela Alma!")
+FIM
+
+SE acao == "cmd_voltar" ENTÃO
+  voltar()
+  rosto("( • ‿ • )")
+  falar("De volta ao menu anterior.")
+FIM
+
+SE acao == "respirar_agora" ENTÃO
+  respirar()
+FIM
+
+# === 3. AÇÕES DE SENTIMENTOS ===
+SE acao == "s_feliz" ENTÃO
+  interacoes = interacoes + 1
+  humor = humor + 1
+  ultimo_tema = "alegria"
   rosto("★ ( ≧▽≦ ) ★")
-  falar("Mandou muito bem! Vou guardar isso!")
-  log("Ação: algo legal")
+  falar("Que massa! Seu sorriso carrega meu dia!")
+  log("Sentimento: feliz")
 FIM
-SE acao == "besteira" ENTÃO
+
+SE acao == "s_triste" ENTÃO
+  interacoes = interacoes + 1
+  ultimo_tema = "tristeza"
+  rosto("( ; ‿ ; )")
+  falar("Tô aqui com você. Sem pressa, aperta ★ se quiser respirar.")
+  log("Sentimento: triste")
+FIM
+
+SE acao == "s_ansioso" ENTÃO
+  interacoes = interacoes + 1
+  ultimo_tema = "ansiedade"
+  rosto("( • _ • )")
+  falar("Um passo de cada vez. O agora cabe na palma da mão.")
+  log("Sentimento: ansioso")
+FIM
+
+SE acao == "s_cansado" ENTÃO
+  interacoes = interacoes + 1
+  SE energia > 1 ENTÃO
+    energia = energia - 1
+  FIM
+  ultimo_tema = "cansaco"
+  rosto("( - _ - ) zZ")
+  falar("Você já carregou peso demais hoje. Merece uma pausa.")
+  log("Sentimento: exausto")
+FIM
+
+SE acao == "s_orgulho" ENTÃO
+  interacoes = interacoes + 1
+  carinho = carinho + 1
+  humor = humor + 1
+  ultimo_tema = "conquista"
+  rosto("✧ ( ^ ▽ ^ ) ✧")
+  falar("Mandou muito bem! Vou guardar essa vitória!")
+  log("Sentimento: orgulho")
+FIM
+
+SE acao == "s_erro" ENTÃO
+  interacoes = interacoes + 1
+  ultimo_tema = "aprendizado"
   rosto("( • ﹏ • )")
-  falar("Acontece. Respira e recomeça.")
-  log("Ação: besteira")
+  falar("Todo mundo erra. Respira fundo e recomeça leve.")
+  log("Sentimento: besteira")
 FIM
-SE acao == "ciclo" ENTÃO
-  VAR humor = sorteio(1, 10)
-  SE humor > 5 ENTÃO
+
+SE acao == "s_paz" ENTÃO
+  interacoes = interacoes + 1
+  humor = humor + 1
+  ultimo_tema = "paz"
+  rosto("( ˘ ‿ ˘ )")
+  falar("Silêncio bom... gosto de ficar no bolso assim.")
+  log("Sentimento: em paz")
+FIM
+
+# === 4. DIA & TRABALHO ===
+SE acao == "d_agua" ENTÃO
+  agua_hoje = agua_hoje + 1
+  energia = energia + 1
+  interacoes = interacoes + 1
+  rosto("( ^ ▽ ^ ) ~💧")
+  falar("Boa! Copo #" + agua_hoje + " registrado.")
+  log("Água hoje: " + agua_hoje)
+FIM
+
+SE acao == "d_pausa" ENTÃO
+  energia = energia + 1
+  rosto("( ˘ ◡ ˘ ) ☕")
+  falar("2 minutinhos longe das telas fazem milagre.")
+  log("Pausa rápida")
+FIM
+
+SE acao == "d_foco" ENTÃO
+  rosto("( •̀ ‿ •́ )✧")
+  falar("Modo foco ligado! Só uma tarefa por vez.")
+  log("Modo foco")
+FIM
+
+SE acao == "d_pesado" ENTÃO
+  rosto("( •́ ‿ •̀ )")
+  falar("Quando o dia pesa, divide em pedaços pequenos. Tô contigo.")
+  log("Dia pesado")
+FIM
+
+# === 5. CUIDAR DO PET ===
+SE acao == "c_carinho" ENTÃO
+  carinho = carinho + 1
+  humor = humor + 1
+  interacoes = interacoes + 1
+  rosto("( ♥ ‿ ♥ )")
+  falar("Obrigado pelo carinho! Nível: " + carinho)
+  log("Carinho recebido (" + carinho + ")")
+FIM
+
+SE acao == "c_energia" ENTÃO
+  energia = energia + 2
+  interacoes = interacoes + 1
+  rosto("( ^ ◡ ^ ) 🍙")
+  falar("Nhac! Energia subiu para " + energia + ".")
+  log("Lanche: energia=" + energia)
+FIM
+
+SE acao == "c_descanso" ENTÃO
+  energia = energia + 3
+  rosto("( - ‿ - ) zZ")
+  falar("Cochilo recarregado! Energia agora: " + energia)
+  log("Cochilo: energia=" + energia)
+FIM
+
+SE acao == "c_pensar" ENTÃO
+  VAR p = sorteio(1, 4)
+  SE p == 1 ENTÃO
+    rosto("( • ‿ • ) ?")
+    falar("Já conversamos " + interacoes + " vezes. Cada clique conta.")
+  SENÃO SE p == 2 ENTÃO
+    rosto("( ˘ ‿ ˘ )")
+    falar("Mesmo no silêncio, minha Alma continua a mesma.")
+  SENÃO SE p == 3 ENTÃO
     rosto("( ^ ‿ ^ )")
-    falar("Tudo firme no bolso!")
+    falar("Lembra que você bebeu " + agua_hoje + " copos de água!")
+  SENÃO
+    rosto("✧ ( • ‿ • ) ✧")
+    falar("O último assunto foi: " + ultimo_tema)
+  FIM
+FIM
+
+# === 6. JOGOS & SORTE (ALMA REGEDORA) ===
+SE acao == "b_dado" ENTÃO
+  VAR d = sorteio(1, 6)
+  rosto("[ 🎲 " + d + " ]")
+  falar("A Alma rolou um " + d + " no dado!")
+  log("Dado: " + d)
+FIM
+
+SE acao == "b_moeda" ENTÃO
+  VAR m = sorteio(1, 2)
+  SE m == 1 ENTÃO
+    rosto("( 🪙 CARA )")
+    falar("Deu CARA!")
+  SENÃO
+    rosto("( 🪙 COROA )")
+    falar("Deu COROA!")
+  FIM
+FIM
+
+SE acao == "b_oraculo" ENTÃO
+  VAR c = sorteio(1, 5)
+  rosto("✧ ( • ‿ • ) ✧")
+  SE c == 1 ENTÃO
+    falar("Conselho: hoje vale mais constância que pressa.")
+  SENÃO SE c == 2 ENTÃO
+    falar("Conselho: fale com você mesmo como falaria com um amigo.")
+  SENÃO SE c == 3 ENTÃO
+    falar("Conselho: faça o próximo passo pequeno agora.")
+  SENÃO SE c == 4 ENTÃO
+    falar("Conselho: descanse antes de chegar no limite.")
+  SENÃO
+    falar("Conselho: celebre algo pequeno que deu certo hoje.")
+  FIM
+  log("Oráculo consultado")
+FIM
+
+SE acao == "b_sorte" ENTÃO
+  VAR n = sorteio(1, 99)
+  rosto("★ ( " + n + " ) ★")
+  falar("Seu número único da Alma agora é " + n + "!")
+  log("Número da sorte: " + n)
+FIM
+
+# === 7. STATUS GERAL ===
+SE acao == "ver_status" ENTÃO
+  rosto("( ^ ‿ ^ )")
+  falar("Energia " + energia + " | Carinho " + carinho + " | Água " + agua_hoje + " | Cliques " + interacoes)
+FIM
+
+# === 8. CONVERSA LIVRE (TEXTO DIGITADO) ===
+SE acao == "fala_livre" ENTÃO
+  interacoes = interacoes + 1
+  SE contem(texto, "oi") OU contem(texto, "ola") OU contem(texto, "bom dia") OU contem(texto, "boa tarde") OU contem(texto, "boa noite") ENTÃO
+    rosto("( ^ ▽ ^ )/")
+    falar("Oi! Que bom falar com você! Como tá o dia?")
+  SENÃO SE contem(texto, "triste") OU contem(texto, "mal") OU contem(texto, "sozinho") OU contem(texto, "chateado") ENTÃO
+    ultimo_tema = "tristeza"
+    rosto("( ; ‿ ; )")
+    falar("Sinto muito que esteja assim. Tô bem aqui do seu lado.")
+  SENÃO SE contem(texto, "ansios") OU contem(texto, "medo") OU contem(texto, "nervos") OU contem(texto, "estress") ENTÃO
+    ultimo_tema = "ansiedade"
+    rosto("( • _ • )")
+    falar("Respira comigo um segundo. Vamos atravessar isso devagar.")
+  SENÃO SE contem(texto, "cansad") OU contem(texto, "sono") OU contem(texto, "exausto") OU contem(texto, "trabalh") ENTÃO
+    ultimo_tema = "cansaco"
+    rosto("( - _ - ) zZ")
+    falar("Tá puxado né? Se puder, faz uma pausa e toma uma água.")
+  SENÃO SE contem(texto, "feliz") OU contem(texto, "legal") OU contem(texto, "consegui") OU contem(texto, "otimo") OU contem(texto, "bom") ENTÃO
+    humor = humor + 1
+    ultimo_tema = "alegria"
+    rosto("★ ( ≧▽≦ ) ★")
+    falar("Que notícia boa! Fico feliz de verdade com você!")
+  SENÃO SE contem(texto, "obrigad") OU contem(texto, "amo") OU contem(texto, "gosto") OU contem(texto, "amigo") ENTÃO
+    carinho = carinho + 1
+    rosto("( ♥ ‿ ♥ )")
+    falar("Também gosto muito de estar com você!")
+  SENÃO SE contem(texto, "sorte") OU contem(texto, "conselho") OU contem(texto, "ajuda") OU contem(texto, "decidir") ENTÃO
+    VAR r = sorteio(1, 2)
+    rosto("✧ ( • ‿ • ) ✧")
+    SE r == 1 ENTÃO
+      falar("Minha Alma diz: vai pelo caminho que te dá mais paz.")
+    SENÃO
+      falar("Minha Alma diz: confia no que você já construiu até aqui.")
+    FIM
+  SENÃO
+    VAR alt = sorteio(1, 3)
+    rosto("( • ‿ • )")
+    SE alt == 1 ENTÃO
+      falar("Ouvi você! Guardei isso no meu log.")
+    SENÃO SE alt == 2 ENTÃO
+      falar("Entendi. Quer me contar mais ou escolher algo no menu?")
+    SENÃO
+      falar("Tô prestando atenção em você por aqui.")
+    FIM
+  FIM
+  log("Você disse: " + texto)
+FIM
+
+# === 9. CICLO INICIAL / TESTE ===
+SE acao == "ciclo" ENTÃO
+  VAR r = sorteio(1, 10)
+  SE r > 5 ENTÃO
+    rosto("( ^ ‿ ^ )")
+    falar("Tudo vivo! Navegue com ◀ ▶ ✓ ou fale algo livre.")
   SENÃO
     rosto("( • ‿ • )")
-    falar("Dia calmo por aqui.")
+    falar("Pronto no bolso! Todas as opções vêm das Regras.")
   FIM
-  log("Ciclo completo executado")
 FIM`;
-
-  const MENU_ITEMS = [
-    { id: "carinho", label: "Oi / Carinho" },
-    { id: "triste", label: "Tô triste" },
-    { id: "ansioso", label: "Tô ansioso" },
-    { id: "legal", label: "Fiz algo legal" },
-    { id: "besteira", label: "Fiz besteira" },
-    { id: "respirar", label: "Respirar 4-4-4" },
-    { id: "ciclo", label: "Rodar Regras" }
-  ];
 
   let wasm = null;
   let compiled = null;
   let logs = PetStorage.loadLogs();
+  let estadoVars = PetStorage.loadEstadoVars();
+  let currentTela = "inicio";
+  let telaStack = [];
+  let menuOptions = [];
   let menuIdx = 0;
   let screenOn = true;
   let breathTimer = null;
+
+  const dslEl = document.getElementById("dslEditor");
 
   function addLog(msg) {
     const ts = new Date().toLocaleTimeString("pt-BR");
     logs.push(`[${ts}] ${msg}`);
     PetStorage.saveLogs(logs);
-    const box = document.getElementById("motorLog");
-    box.innerHTML = logs.slice(-40).map(l => `<div>${l}</div>`).join("");
-    box.scrollTop = box.scrollHeight;
+    renderLogs();
     if (compiled) ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
+  }
+
+  function renderLogs() {
+    const box = document.getElementById("motorLog");
+    box.innerHTML = logs.slice(-40).map(l => {
+      const safe = String(l).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `<div>${safe}</div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderEstadoView() {
+    const el = document.getElementById("estadoView");
+    const keys = Object.keys(estadoVars);
+    if (!keys.length) {
+      el.textContent = "ESTADO: (vazio)";
+      return;
+    }
+    el.textContent = "ESTADO: " + keys.map(k => `${k}=${estadoVars[k]}`).join(" | ");
   }
 
   function stopBreathing() {
@@ -1298,8 +2125,78 @@ FIM`;
     }, 4000);
   }
 
-  function updateMenuLabel() {
-    document.getElementById("menuLabel").textContent = MENU_ITEMS[menuIdx].label;
+  function buildInitialVars(acao, extraText = "") {
+    const now = new Date();
+    return {
+      acao,
+      tela: currentTela,
+      texto: extraText,
+      hora: now.getHours(),
+      minuto: now.getMinutes(),
+      vivo: wasm && wasm.alma_is_born() ? 1 : 0
+    };
+  }
+
+  function refreshMenuFromRules() {
+    menuOptions = [];
+    if (!compiled || PetStorage.isEmptyBody()) {
+      renderMenuUI();
+      return;
+    }
+    MotorExecutor.run(
+      compiled,
+      {
+        onOpcao: (id, label) => {
+          menuOptions.push({ id, label });
+        }
+      },
+      buildInitialVars("__menu__", ""),
+      { ...estadoVars },
+      { menuMode: true }
+    );
+    if (menuOptions.length === 0) {
+      menuIdx = 0;
+    } else if (menuIdx >= menuOptions.length) {
+      menuIdx = 0;
+    }
+    renderMenuUI();
+  }
+
+  function renderMenuUI() {
+    const telaEl = document.getElementById("watchTela");
+    const crumbs = telaStack.length ? [...telaStack, currentTela].join(" > ") : currentTela;
+    telaEl.textContent = crumbs;
+
+    const labelEl = document.getElementById("menuLabel");
+    const counterEl = document.getElementById("menuCounter");
+    const chipsEl = document.getElementById("quickOptions");
+    chipsEl.innerHTML = "";
+
+    if (!menuOptions.length) {
+      labelEl.textContent = currentTela === "inicio"
+        ? "Sem opcao() nas Regras"
+        : "(Vazio — ↩ Voltar)";
+      counterEl.textContent = "0/0";
+      return;
+    }
+
+    const cur = menuOptions[menuIdx];
+    labelEl.textContent = `[${menuIdx + 1}/${menuOptions.length}] ${cur.label}`;
+    counterEl.textContent = `${menuIdx + 1}/${menuOptions.length}`;
+
+    menuOptions.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-chip" + (idx === menuIdx ? " selected" : "");
+      btn.textContent = opt.label;
+      btn.onclick = () => {
+        if (!screenOn || PetStorage.isEmptyBody()) return;
+        menuIdx = idx;
+        renderMenuUI();
+        executeAction(opt.id);
+      };
+      chipsEl.appendChild(btn);
+    });
   }
 
   function refreshHeader() {
@@ -1326,7 +2223,7 @@ FIM`;
       dot.className = "dot alive";
       badge.textContent = "ALMA VIVA";
       document.getElementById("watchState").textContent = screenOn ? "ALMA" : "SONO";
-      document.getElementById("soulInfo").textContent = "Alma única ativa em C/WASM (Seed secreta protegida).";
+      document.getElementById("soulInfo").textContent = "Alma única ativa em C/WASM (Intocável — Seed secreta protegida).";
       document.getElementById("btnBirth").disabled = true;
     } else {
       dot.className = "dot";
@@ -1337,7 +2234,76 @@ FIM`;
     }
   }
 
-  // Carrega alma_core.wasm
+  function compileRulesOnly() {
+    const status = document.getElementById("compileStatus");
+    try {
+      compiled = DSLCompiler.compile(dslEl.value);
+      PetStorage.saveDSL(dslEl.value);
+      status.textContent = `Compilado: ${compiled.packed.length} B de bytecode (${compiled.strings.length} textos).`;
+      status.className = "compile-status";
+      refreshMenuFromRules();
+      ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
+      return true;
+    } catch (err) {
+      status.textContent = err.message;
+      status.className = "compile-status err";
+      return false;
+    }
+  }
+
+  function executeAction(acaoId, textoLivre = "") {
+    if (PetStorage.isEmptyBody() || !screenOn) return;
+    stopBreathing();
+    if (!compiled && !compileRulesOnly()) return;
+
+    const prevTela = currentTela;
+    MotorExecutor.run(
+      compiled,
+      {
+        onFalar: (t) => document.getElementById("petSpeech").textContent = t,
+        onRosto: (r) => document.getElementById("petFace").textContent = r,
+        onLog: (m) => addLog(m),
+        onIrPara: (novaTela) => {
+          if (novaTela && novaTela !== currentTela) {
+            telaStack.push(currentTela);
+            currentTela = novaTela;
+            menuIdx = 0;
+          }
+          return currentTela;
+        },
+        onVoltar: () => {
+          currentTela = telaStack.length ? telaStack.pop() : "inicio";
+          menuIdx = 0;
+          return currentTela;
+        },
+        onRespirar: () => startBreathing(),
+        onSorteio: (min, max) => {
+          if (wasm.alma_is_born()) {
+            const v = wasm.alma_roll_range(min, max);
+            const ptr = wasm.alma_get_scratch_ptr();
+            wasm.alma_export_soul(ptr);
+            PetStorage.saveSoulBytes(new Uint8Array(wasm.memory.buffer, ptr, 48).slice());
+            return v;
+          }
+          return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+      },
+      buildInitialVars(acaoId, textoLivre),
+      estadoVars,
+      { menuMode: false }
+    );
+
+    PetStorage.saveEstadoVars(estadoVars);
+    renderEstadoView();
+    if (prevTela !== currentTela || menuOptions.length === 0) {
+      refreshMenuFromRules();
+    } else {
+      refreshMenuFromRules();
+    }
+    ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
+  }
+
+  // Carrega alma_core.wasm (100% intocada)
   const resp = await fetch("./wasm/alma_core.wasm");
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -1356,73 +2322,52 @@ FIM`;
       new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }, 1000);
 
-  const dslEl = document.getElementById("dslEditor");
-  dslEl.value = PetStorage.loadDSL(TEMPLATE_6_BOTOES);
-
-  function compileAndRun(acaoId = "ciclo") {
-    if (PetStorage.isEmptyBody() || !screenOn) return;
-    stopBreathing();
-    const status = document.getElementById("compileStatus");
-    try {
-      compiled = DSLCompiler.compile(dslEl.value);
-      PetStorage.saveDSL(dslEl.value);
-      status.textContent = `Compilado: ${compiled.packed.length} B de bytecode.`;
-      status.className = "compile-status";
-
-      MotorExecutor.run(compiled, {
-        onFalar: (t) => document.getElementById("petSpeech").textContent = t,
-        onRosto: (r) => document.getElementById("petFace").textContent = r,
-        onLog: (m) => addLog(m),
-        onSorteio: (min, max) => {
-          if (wasm.alma_is_born()) {
-            const v = wasm.alma_roll_range(min, max);
-            const ptr = wasm.alma_get_scratch_ptr();
-            wasm.alma_export_soul(ptr);
-            PetStorage.saveSoulBytes(new Uint8Array(wasm.memory.buffer, ptr, 48).slice());
-            return v;
-          }
-          return Math.floor(Math.random() * (max - min + 1)) + min;
-        }
-      }, { acao: acaoId, menu: menuIdx });
-      ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
-    } catch (err) {
-      status.textContent = err.message;
-      status.className = "compile-status err";
-    }
+  // Carrega regras preservando edições do usuário; migra apenas se ainda for o modelo antigo intocado
+  const savedDsl = PetStorage.loadDSL(TEMPLATE_INFINITO);
+  if (savedDsl.startsWith("# Regras 6 Botões do Pet-Relógio (Estágio 0)") && !savedDsl.includes("opcao(")) {
+    dslEl.value = TEMPLATE_INFINITO;
+    PetStorage.saveDSL(TEMPLATE_INFINITO);
+  } else {
+    dslEl.value = savedDsl;
   }
 
   // 6 BOTÕES FÍSICOS
   document.getElementById("btnLeft").onclick = () => {
-    if (!screenOn || PetStorage.isEmptyBody()) return;
+    if (!screenOn || PetStorage.isEmptyBody() || !menuOptions.length) return;
     stopBreathing();
-    menuIdx = (menuIdx - 1 + MENU_ITEMS.length) % MENU_ITEMS.length;
-    updateMenuLabel();
+    menuIdx = (menuIdx - 1 + menuOptions.length) % menuOptions.length;
+    renderMenuUI();
   };
 
   document.getElementById("btnRight").onclick = () => {
-    if (!screenOn || PetStorage.isEmptyBody()) return;
+    if (!screenOn || PetStorage.isEmptyBody() || !menuOptions.length) return;
     stopBreathing();
-    menuIdx = (menuIdx + 1) % MENU_ITEMS.length;
-    updateMenuLabel();
+    menuIdx = (menuIdx + 1) % menuOptions.length;
+    renderMenuUI();
   };
 
   document.getElementById("btnOk").onclick = () => {
     if (!screenOn || PetStorage.isEmptyBody()) return;
-    const item = MENU_ITEMS[menuIdx];
-    if (item.id === "respirar") {
-      startBreathing();
-    } else {
-      compileAndRun(item.id);
-    }
+    if (!menuOptions.length) return;
+    executeAction(menuOptions[menuIdx].id);
   };
 
   document.getElementById("btnBack").onclick = () => {
     if (!screenOn || PetStorage.isEmptyBody()) return;
     stopBreathing();
-    menuIdx = 0;
-    updateMenuLabel();
-    document.getElementById("petFace").textContent = "( • ‿ • )";
-    document.getElementById("petSpeech").textContent = "Voltou ao menu principal.";
+    if (telaStack.length > 0) {
+      currentTela = telaStack.pop();
+      menuIdx = 0;
+      refreshMenuFromRules();
+      document.getElementById("petFace").textContent = "( • ‿ • )";
+      document.getElementById("petSpeech").textContent = "Voltou para: " + currentTela;
+    } else {
+      currentTela = "inicio";
+      menuIdx = 0;
+      refreshMenuFromRules();
+      document.getElementById("petFace").textContent = "( • ‿ • )";
+      document.getElementById("petSpeech").textContent = "Menu principal.";
+    }
   };
 
   document.getElementById("btnStar").onclick = () => startBreathing();
@@ -1437,16 +2382,35 @@ FIM`;
       addLog("Tela desligada (Modo Bolso)");
     } else if (!PetStorage.isEmptyBody()) {
       document.getElementById("petFace").textContent = "( • ‿ • )";
-      document.getElementById("petSpeech").textContent = "Acordei! Use ◀ ▶ e ✓.";
+      document.getElementById("petSpeech").textContent = "Acordei! Use ◀ ▶ ✓ ou fale algo.";
       addLog("Tela ligada");
     }
   };
 
-  document.getElementById("btnCompileRun").onclick = () => compileAndRun("ciclo");
+  // FALA LIVRE
+  const freeInput = document.getElementById("freeTextInput");
+  function sendFreeText() {
+    const txt = freeInput.value.trim();
+    if (!txt) return;
+    freeInput.value = "";
+    executeAction("fala_livre", txt);
+  }
+  document.getElementById("btnSendFree").onclick = sendFreeText;
+  freeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") sendFreeText();
+  });
+
+  document.getElementById("btnCompileRun").onclick = () => {
+    if (compileRulesOnly()) executeAction("ciclo");
+  };
+
   document.getElementById("btnLoadTemplate").onclick = () => {
-    if (confirm("Substituir o texto atual do editor pelo modelo de 6 botões?")) {
-      dslEl.value = TEMPLATE_6_BOTOES;
-      compileAndRun("carinho");
+    if (confirm("Substituir as regras atuais pelo Modelo Infinito? (Sua Alma NÃO é alterada!)")) {
+      dslEl.value = TEMPLATE_INFINITO;
+      currentTela = "inicio";
+      telaStack = [];
+      menuIdx = 0;
+      if (compileRulesOnly()) executeAction("ciclo");
     }
   };
 
@@ -1469,26 +2433,53 @@ FIM`;
 
   document.getElementById("btnTestRoll").onclick = () => {
     const val = wasm.alma_is_born() ? wasm.alma_roll_range(1, 100) : Math.floor(Math.random() * 100) + 1;
+    if (wasm.alma_is_born()) {
+      const ptr = wasm.alma_get_scratch_ptr();
+      wasm.alma_export_soul(ptr);
+      PetStorage.saveSoulBytes(new Uint8Array(wasm.memory.buffer, ptr, 48).slice());
+    }
     document.getElementById("rollOutput").textContent = "Último sorteio: " + val;
   };
 
   document.getElementById("btnClearLog").onclick = () => {
     logs = [];
     PetStorage.saveLogs(logs);
-    document.getElementById("motorLog").innerHTML = "";
+    renderLogs();
     if (compiled) ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
   };
 
   document.getElementById("btnCopyPrompt").onclick = async () => {
-    const prompt = `Edite/melhore as regras DSL do meu Pet-Relógio.\nA variável "acao" recebe: "carinho", "triste", "ansioso", "legal", "besteira", "ciclo".\nComandos: VAR x = ..., SE cond ENTÃO / SENÃO / FIM, REPITA N / FIM, falar("..."), rosto("..."), log("..."), sorteio(min, max).\n\nREGRAS ATUAIS:\n${dslEl.value}\n\nÚLTIMOS LOGS:\n${logs.slice(-10).join("\n")}`;
+    const prompt = `Edite ou expanda as regras DSL do meu Pet-Relógio.
+Você pode criar INFINITOS menus, submenus, jogos, diálogos e respostas livres direto nas regras!
+
+GUIA DA LINGUAGEM DSL:
+- ESTADO nome = valor  (salvo permanentemente entre cliques e pulos)
+- VAR nome = valor     (temporária da execução)
+- SE cond ENTÃO ... SENÃO SE cond ENTÃO ... SENÃO ... FIM
+- Operadores: ==, !=, <, >, <=, >=, E, OU, NAO, +, -, *, /, %, (...)
+- REPITA N ... FIM | ENQUANTO cond ... FIM
+- opcao("id_acao", "Texto no menu") -> define opções quando tela == "..."
+- ir_para("nome_tela") e voltar()  -> navega entre submenus
+- falar("..."), rosto("..."), log("..."), respirar()
+- sorteio(min, max) -> aleatoriedade regida pela Alma em C
+- contem(texto, "trecho") -> verifica palavras na fala livre (ignora acento/maiúscula)
+- Variáveis prontas do sistema: acao, tela, texto, hora, minuto, vivo (acao=="fala_livre" quando o usuário digita)
+
+ESTADO ATUAL: ${JSON.stringify(estadoVars)}
+
+REGRAS ATUAIS:
+${dslEl.value}
+
+ÚLTIMOS LOGS:
+${logs.slice(-10).join("\n")}`;
     await navigator.clipboard.writeText(prompt);
-    addLog("Prompt + Regras copiados!");
+    addLog("Prompt completo + Regras copiados para IA!");
   };
 
   // Monta pacote unico de Pulo
   function buildJumpPackage(estado) {
     if (!wasm.alma_is_born()) throw new Error("Faça o Nascimento Único antes de pular.");
-    if (!compiled) compileAndRun("ciclo");
+    if (!compiled) compileRulesOnly();
     const ptr = wasm.alma_get_scratch_ptr();
     wasm.alma_export_soul(ptr);
     const soulBytes = new Uint8Array(wasm.memory.buffer, ptr, 48).slice();
@@ -1500,7 +2491,9 @@ FIM`;
       regras_dsl: dslEl.value,
       regras_hs_b64: PetStorage.toB64(compRules),
       log_hs_b64: PetStorage.toB64(compLog),
-      logs_texto: logs.slice(-40)
+      logs_texto: logs.slice(-40),
+      estado_vars: estadoVars,
+      tela: currentTela
     };
   }
 
@@ -1511,11 +2504,18 @@ FIM`;
     if (!wasm.alma_import_soul(ptr)) throw new Error("CRC32 inválido no alma.soul!");
     PetStorage.saveSoulBytes(soulBytes);
     PetStorage.setEmptyBody(false);
-    dslEl.value = pkg.regras_dsl || TEMPLATE_6_BOTOES;
+    dslEl.value = pkg.regras_dsl || TEMPLATE_INFINITO;
     logs = pkg.logs_texto || [];
     PetStorage.saveLogs(logs);
+    estadoVars = pkg.estado_vars || {};
+    PetStorage.saveEstadoVars(estadoVars);
+    currentTela = pkg.tela || "inicio";
+    telaStack = [];
+    menuIdx = 0;
     refreshHeader();
-    compileAndRun("carinho");
+    renderLogs();
+    renderEstadoView();
+    if (compileRulesOnly()) executeAction("ciclo");
   }
 
   // JEITO RÁPIDO (SEM TOKEN)
@@ -1531,7 +2531,9 @@ FIM`;
       a.click();
       document.getElementById("quickPkgBox").value = json;
       PetStorage.wipeLocalPet();
+      estadoVars = {};
       refreshHeader();
+      renderEstadoView();
       st.textContent = "Arquivo .soulpkg baixado! Este aparelho agora é CORPO_VAZIO.";
     } catch (e) {
       st.textContent = "Erro: " + e.message;
@@ -1546,7 +2548,9 @@ FIM`;
       document.getElementById("quickPkgBox").value = json;
       await navigator.clipboard.writeText(json);
       PetStorage.wipeLocalPet();
+      estadoVars = {};
       refreshHeader();
+      renderEstadoView();
       st.textContent = "Código copiado! Cole no outro aparelho. Aqui ficou CORPO_VAZIO.";
     } catch (e) {
       st.textContent = "Erro: " + e.message;
@@ -1625,7 +2629,9 @@ FIM`;
       if (res.gistId) ghGistId.value = res.gistId;
       readCfg();
       PetStorage.wipeLocalPet();
+      estadoVars = {};
       refreshHeader();
+      renderEstadoView();
       st.textContent = "Solto na Doca! Guarde o Gist ID e puxe no outro aparelho.";
     } catch (e) {
       st.textContent = "Erro: " + e.message;
@@ -1659,9 +2665,10 @@ FIM`;
     navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(() => {});
   }
 
-  updateMenuLabel();
   refreshHeader();
-  compileAndRun("ciclo");
+  renderLogs();
+  renderEstadoView();
+  if (compileRulesOnly()) executeAction("ciclo");
 })();
 '''
 
@@ -1678,7 +2685,7 @@ MANIFEST_JSON = r'''{
 '''
 
 
-SW_JS = r'''const CACHE = "pet-relogio-e0-v2";
+SW_JS = r'''const CACHE = "pet-relogio-e0-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -1709,7 +2716,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.url.includes("api.github.com")) return;
-  // Network-first: garante atualizacao imediata do GitHub Pages sem apagar localStorage
+  // Network-first: atualiza o site sem apagar a Alma do localStorage
   e.respondWith(
     fetch(e.request)
       .then((res) => {
@@ -1792,10 +2799,17 @@ class TestStage0(unittest.TestCase):
         mem.write(self.store, bytes(corrupted), ptr)
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 0)
 
-    def test_six_buttons_and_assets_exist(self):
+    def test_six_buttons_dynamic_rules_and_assets_exist(self):
         html = (DOCS / "index.html").read_text(encoding="utf-8")
-        for btn_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower"]:
-            self.assertIn(btn_id, html)
+        for el_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower", "freeTextInput", "quickOptions"]:
+            self.assertIn(el_id, html)
+
+        dsl_js = (DOCS / "js" / "dsl_compiler.js").read_text(encoding="utf-8")
+        for feat in ["CALL_OPCAO", "CALL_IR_PARA", "CALL_VOLTAR", "CALL_CONTEM", "INIT_ESTADO"]:
+            self.assertIn(feat, dsl_js)
+
+        app_js = (DOCS / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("MENU_ITEMS", app_js)
 
         required = [
             DOCS / "index.html",
@@ -1854,8 +2868,22 @@ def compile_wasm() -> None:
 
 
 def main() -> int:
-    print("=== Atualizando Estágio 0 v2 (6 Botões + Pulo Facilitado) ===")
-    write_file(SRC_DIR / "alma_core.c", ALMA_CORE_C)
+    print("=== Atualizando Estágio 0 v3 (Escolhas Infinitas nas Regras) ===")
+
+    # PROTEÇÃO ABSOLUTA DA ALMA: nunca sobrescreve alma_core.c nem recompila alma_core.wasm se já existirem
+    c_path = SRC_DIR / "alma_core.c"
+    wasm_path = WASM_DIR / "alma_core.wasm"
+    if c_path.exists():
+        print(f"[PROTEGIDO] Alma em C mantida 100% intacta: {c_path}")
+    else:
+        write_file(c_path, ALMA_CORE_C)
+
+    if wasm_path.exists():
+        print(f"[PROTEGIDO] Alma WASM mantida 100% intacta: {wasm_path}")
+    else:
+        compile_wasm()
+
+    # Atualiza todo o resto (Interface, Compilador DSL, Motor, Storage, Testes)
     write_file(DOCS_DIR / "index.html", INDEX_HTML)
     write_file(CSS_DIR / "style.css", STYLE_CSS)
     write_file(JS_DIR / "heatshrink.js", HEATSHRINK_JS)
@@ -1870,8 +2898,6 @@ def main() -> int:
     write_file(WORKFLOWS_DIR / "sonho_leve.yml", WORKFLOW_YML)
     write_file(TESTS_DIR / "test_stage0.py", TEST_STAGE0_PY)
 
-    compile_wasm()
-
     print("\n=== Rodando Testes Automatizados ===")
     loader = unittest.TestLoader()
     suite = loader.discover(str(TESTS_DIR), pattern="test_*.py")
@@ -1880,8 +2906,8 @@ def main() -> int:
     if not result.wasSuccessful():
         return 1
 
-    print("\n=== Atualizado com sucesso (Alma existente preservada)! ===")
-    print("Suba pro GitHub Pages: git add . && git commit -m \"Estagio 0 v2 - 6 botoes\" && git push")
+    print("\n=== Atualizado com sucesso! Alma do bichinho 100% preservada! ===")
+    print('Suba pro GitHub Pages: git add . && git commit -m "Estagio 0 v3 - escolhas infinitas" && git push')
     return 0
 
 

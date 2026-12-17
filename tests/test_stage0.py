@@ -52,10 +52,17 @@ class TestStage0(unittest.TestCase):
         mem.write(self.store, bytes(corrupted), ptr)
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 0)
 
-    def test_six_buttons_and_assets_exist(self):
+    def test_six_buttons_dynamic_rules_and_assets_exist(self):
         html = (DOCS / "index.html").read_text(encoding="utf-8")
-        for btn_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower"]:
-            self.assertIn(btn_id, html)
+        for el_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower", "freeTextInput", "quickOptions"]:
+            self.assertIn(el_id, html)
+
+        dsl_js = (DOCS / "js" / "dsl_compiler.js").read_text(encoding="utf-8")
+        for feat in ["CALL_OPCAO", "CALL_IR_PARA", "CALL_VOLTAR", "CALL_CONTEM", "INIT_ESTADO"]:
+            self.assertIn(feat, dsl_js)
+
+        app_js = (DOCS / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("MENU_ITEMS", app_js)
 
         required = [
             DOCS / "index.html",

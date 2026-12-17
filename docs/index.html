@@ -22,20 +22,21 @@
   </header>
 
   <main class="dashboard">
-    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES -->
+    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES + FALA LIVRE -->
     <section class="panel active" data-tab="pet">
       <div class="card watch-card">
         <div class="watch-bezel">
           <div class="watch-screen" id="watchScreen">
             <div class="watch-header">
               <span id="watchClock">00:00</span>
+              <span id="watchTela" class="watch-tela">inicio</span>
               <span id="watchState">ATIVO</span>
             </div>
             <pre class="pet-face" id="petFace">( • ‿ • )</pre>
             <div class="pet-speech" id="petSpeech">Use ◀ ▶ para escolher e ✓ para confirmar.</div>
             <div class="watch-menu-bar" id="watchMenuBar">
               <span>◀</span>
-              <strong id="menuLabel">Oi / Carinho</strong>
+              <strong id="menuLabel">Carregando...</strong>
               <span>▶</span>
             </div>
           </div>
@@ -51,10 +52,25 @@
             <button class="hw-btn hw-power" id="btnPower" title="Ligar / Desligar Tela">⏻ Tela</button>
           </div>
         </div>
+
+        <!-- ATALHOS DAS OPÇÕES DEFINIDAS NAS REGRAS -->
+        <div class="quick-options-wrap">
+          <div class="quick-options-head">
+            <span>Opções desta tela (vêm das Regras)</span>
+            <span id="menuCounter">0/0</span>
+          </div>
+          <div class="quick-options" id="quickOptions"></div>
+        </div>
+
+        <!-- INTERAÇÃO LIVRE POR TEXTO -->
+        <div class="free-talk-row">
+          <input type="text" id="freeTextInput" placeholder="Diga qualquer coisa pro Pet..." />
+          <button class="btn primary" id="btnSendFree" type="button">Falar</button>
+        </div>
       </div>
 
       <div class="card soul-card">
-        <h3>Identidade &amp; Alma (C / WASM)</h3>
+        <h3>Identidade &amp; Alma (C / WASM — Intocável)</h3>
         <p class="muted" id="soulInfo">Carregando Alma...</p>
         <div class="btn-row">
           <button class="btn primary" id="btnBirth">Nascimento Único</button>
@@ -68,22 +84,36 @@
     <section class="panel" data-tab="rules">
       <div class="card">
         <div class="card-head">
-          <h3>Regras (DSL → Bytecode)</h3>
+          <h3>Regras Dinâmicas (DSL → Bytecode)</h3>
           <div class="btn-row">
-            <button class="btn ghost" id="btnLoadTemplate">Modelo 6 Botões</button>
-            <button class="btn secondary" id="btnCompileRun">Compilar &amp; Rodar</button>
+            <button class="btn ghost" id="btnLoadTemplate">Modelo Infinito</button>
+            <button class="btn secondary" id="btnCompileRun">Compilar &amp; Aplicar</button>
             <button class="btn primary" id="btnCopyPrompt">Copiar p/ IA</button>
           </div>
         </div>
+
+        <details class="help-details">
+          <summary>Como criar menus, submenus e falas infinitas nas Regras</summary>
+          <p class="muted">
+            • <code>ESTADO x = 0</code>: variável que fica salva entre cliques e pulos.<br/>
+            • <code>VAR y = 1</code>: variável temporária só desta execução.<br/>
+            • <code>SE tela == "inicio" ENTÃO</code> + <code>opcao("id", "Texto")</code>: define as opções do menu desta tela.<br/>
+            • <code>ir_para("subtela")</code> / <code>voltar()</code>: navega entre quantos submenus quiser.<br/>
+            • <code>SE acao == "fala_livre" E contem(texto, "cansado") ENTÃO</code>: responde ao que você digitar!<br/>
+            • Operadores: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>E</code>, <code>OU</code>, <code>NAO</code>, <code>+ - * / %</code>, <code>SENÃO SE</code>, <code>ENQUANTO</code>, <code>REPITA</code>.
+          </p>
+        </details>
+
         <textarea id="dslEditor" spellcheck="false"></textarea>
         <div class="compile-status" id="compileStatus">Pronto.</div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>Console do Motor &amp; Log</h3>
+          <h3>Console do Motor &amp; Estado</h3>
           <button class="btn ghost" id="btnClearLog">Limpar Log</button>
         </div>
+        <div class="mini-out" id="estadoView">ESTADO: —</div>
         <div class="log-box" id="motorLog"></div>
       </div>
     </section>
@@ -139,7 +169,7 @@
         <h3>Como funciona o Pulo (Sem Clones)</h3>
         <ol class="steps-list">
           <li><strong>No aparelho atual (ex: PC):</strong> você <em>Solta</em> o Pet. Este aparelho vira casinha vazia (<code>CORPO_VAZIO</code>).</li>
-          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma continua exatamente a mesma!</li>
+          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma, as Regras e o ESTADO vão juntos!</li>
         </ol>
       </div>
 

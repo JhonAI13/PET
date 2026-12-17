@@ -1,4 +1,4 @@
-const CACHE = "pet-relogio-e0-v2";
+const CACHE = "pet-relogio-e0-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -29,7 +29,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.url.includes("api.github.com")) return;
-  // Network-first: garante atualizacao imediata do GitHub Pages sem apagar localStorage
+  // Network-first: atualiza o site sem apagar a Alma do localStorage
   e.respondWith(
     fetch(e.request)
       .then((res) => {
