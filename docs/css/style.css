@@ -1,0 +1,193 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #080b12;
+  --card: #111827;
+  --border: #1f2937;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #38bdf8;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #0d1320;
+}
+.brand { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.dot.alive { background: var(--ok); }
+.dot.empty { background: var(--danger); }
+.badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  background: #1e293b; color: var(--accent); font-weight: 600;
+}
+.top-meta { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+
+/* Desktop FullHD 16:9: 3 colunas */
+.dashboard {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 360px 1fr 380px;
+  gap: 14px;
+  padding: 14px;
+  max-width: 1920px;
+  width: 100%;
+  margin: 0 auto;
+}
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.panel[data-tab="esp32"] { grid-column: 3; }
+.panel[data-tab="jump"] { grid-column: 3; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+h3 { font-size: 15px; font-weight: 600; }
+.muted { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* Relógio */
+.watch-bezel {
+  background: #05070c;
+  border: 2px solid #273244;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.watch-screen {
+  background: #0b1612;
+  border: 1px solid #1e3a2f;
+  border-radius: 10px;
+  padding: 12px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.watch-header { display: flex; justify-content: space-between; font-size: 12px; color: #6ee7b7; font-family: monospace; }
+.pet-face {
+  font-family: monospace;
+  font-size: 28px;
+  text-align: center;
+  color: #a7f3d0;
+  margin: 10px 0;
+}
+.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; }
+.watch-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hw-btn {
+  background: #1f2937; color: var(--text); border: 1px solid #374151;
+  border-radius: 8px; padding: 10px 6px; font-size: 12px; cursor: pointer;
+  min-height: 44px;
+}
+.hw-btn:active { transform: scale(0.97); }
+
+/* Editor & Log */
+textarea#dslEditor {
+  width: 100%;
+  min-height: 260px;
+  background: #070a10;
+  color: #93c5fd;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.compile-status { font-size: 12px; color: var(--ok); }
+.compile-status.err { color: var(--danger); }
+.log-box {
+  background: #070a10;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  height: 190px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Botões e Inputs */
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  border: none; border-radius: 8px; padding: 10px 12px; font-size: 13px;
+  font-weight: 600; cursor: pointer; min-height: 42px;
+}
+.btn.primary { background: var(--accent); color: #041019; }
+.btn.secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
+.btn.danger { background: var(--danger); color: #fff; }
+.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.mini-out {
+  background: #070a10; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 12px; font-family: monospace; color: var(--muted);
+}
+
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.field input, .field select {
+  background: #070a10; color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; font-size: 13px; min-height: 42px;
+}
+.hidden { display: none; }
+
+/* Medidor ESP32 */
+.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metric {
+  background: #070a10; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.metric span { font-size: 11px; color: var(--muted); }
+.metric strong { font-size: 15px; color: var(--accent); }
+.bar-group { display: flex; flex-direction: column; gap: 4px; }
+.bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.bar-track { height: 10px; background: #070a10; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.bar-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.2s ease; }
+.esp-verdict { font-size: 12px; font-weight: 600; color: var(--ok); }
+
+/* Mobile (Galaxy A36) */
+.mobile-nav { display: none; }
+
+@media (max-width: 1024px) {
+  .dashboard {
+    display: block;
+    padding: 10px 10px calc(76px + env(safe-area-inset-bottom));
+  }
+  .panel { display: none; }
+  .panel.active { display: flex; }
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #0d1320;
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 50;
+  }
+  .nav-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: 14px 4px; font-size: 13px; font-weight: 600; min-height: 50px;
+  }
+  .nav-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Pet-Relógio Evolutivo — Estágio 0</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="statusDot"></span>
+      <strong>Pet-Relógio</strong>
+      <span class="badge" id="modeBadge">DUMMY</span>
+    </div>
+    <div class="top-meta">
+      <span id="genBadge">gen_id: 0</span>
+      <span id="offlineBadge">Offline Ready</span>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- ABA 1: PET / RELÓGIO -->
+    <section class="panel active" data-tab="pet">
+      <div class="card watch-card">
+        <div class="watch-bezel">
+          <div class="watch-screen" id="watchScreen">
+            <div class="watch-header">
+              <span id="watchClock">00:00</span>
+              <span id="watchState">OK</span>
+            </div>
+            <pre class="pet-face" id="petFace">( • ‿ • )</pre>
+            <div class="pet-speech" id="petSpeech">Modo Dummy ativo. Teste tudo antes do Nascimento Único!</div>
+          </div>
+          <div class="watch-buttons">
+            <button class="hw-btn" id="btnA" title="Botão A (Interagir)">A · Interagir</button>
+            <button class="hw-btn" id="btnB" title="Botão B (Ciclo)">B · Ciclo</button>
+            <button class="hw-btn" id="btnC" title="Botão C (Descansar)">C · Descanso</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card soul-card">
+        <h3>Identidade &amp; Alma (C / WASM)</h3>
+        <p class="muted" id="soulInfo">Rodando no modo Boneco Dummy (sem alma fixa).</p>
+        <div class="btn-row">
+          <button class="btn primary" id="btnBirth">Nascimento Único</button>
+          <button class="btn secondary" id="btnTestRoll">Testar Sorteio</button>
+        </div>
+        <div class="mini-out" id="rollOutput">Último sorteio: —</div>
+      </div>
+    </section>
+
+    <!-- ABA 2: REGRAS DSL + MOTOR + IA -->
+    <section class="panel" data-tab="rules">
+      <div class="card">
+        <div class="card-head">
+          <h3>Regras (DSL → Bytecode)</h3>
+          <div class="btn-row">
+            <button class="btn secondary" id="btnCompileRun">Compilar &amp; Rodar</button>
+            <button class="btn primary" id="btnCopyPrompt">Copiar p/ IA</button>
+          </div>
+        </div>
+        <textarea id="dslEditor" spellcheck="false"></textarea>
+        <div class="compile-status" id="compileStatus">Pronto.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Console do Motor &amp; Log</h3>
+          <button class="btn ghost" id="btnClearLog">Limpar Log</button>
+        </div>
+        <div class="log-box" id="motorLog"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: VISUALIZADOR ESP32 -->
+    <section class="panel" data-tab="esp32">
+      <div class="card">
+        <h3>Visualizador de Tamanho &amp; Limites ESP32</h3>
+        <p class="muted">Compressão real <strong>Heatshrink</strong> (janela 256B, &lt;100B RAM no ESP32).</p>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <span>Texto DSL Bruto</span>
+            <strong id="mRawRules">0 B</strong>
+          </div>
+          <div class="metric">
+            <span>Bytecode Micro-VM</span>
+            <strong id="mBytecode">0 B</strong>
+          </div>
+          <div class="metric">
+            <span>Regras Comprimidas</span>
+            <strong id="mCompRules">0 B</strong>
+          </div>
+          <div class="metric">
+            <span>Log Comprimido</span>
+            <strong id="mCompLog">0 B</strong>
+          </div>
+        </div>
+
+        <div class="bar-group">
+          <div class="bar-label">
+            <span>RAM Alvo (Regras + Log + VM / 32 KB)</span>
+            <span id="ramPct">0%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="ramBar"></div></div>
+        </div>
+
+        <div class="bar-group">
+          <div class="bar-label">
+            <span>Flash Livre ESP32 (Pacote / 1.5 MB)</span>
+            <span id="flashPct">0%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="flashBar"></div></div>
+        </div>
+
+        <div class="esp-verdict" id="espVerdict">Cabe com folga no ESP32.</div>
+      </div>
+    </section>
+
+    <!-- ABA 4: PULO GITHUB -->
+    <section class="panel" data-tab="jump">
+      <div class="card">
+        <h3>Pulo Indivisível via GitHub</h3>
+        <p class="muted">O token fica salvo apenas localmente no navegador deste aparelho.</p>
+
+        <label class="field">
+          <span>Modo da Doca</span>
+          <select id="dockMode">
+            <option value="gist">GitHub Gist Privado (Mais simples)</option>
+            <option value="repo">Repositório Privado (Dispara Actions)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>GitHub Token (PAT)</span>
+          <input type="password" id="ghToken" placeholder="ghp_... ou github_pat_..." />
+        </label>
+
+        <div id="gistFields">
+          <label class="field">
+            <span>Gist ID (vazio = cria novo ao Soltar)</span>
+            <input type="text" id="ghGistId" placeholder="ex: a1b2c3d4e5f6..." />
+          </label>
+        </div>
+
+        <div id="repoFields" class="hidden">
+          <label class="field">
+            <span>Dono / Repositório</span>
+            <input type="text" id="ghRepo" placeholder="usuario/pet-doca" />
+          </label>
+          <label class="field">
+            <span>Caminho do Pacote</span>
+            <input type="text" id="ghPath" value="doca/pacote_alma.json" />
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn danger" id="btnDropDock">1. Soltar na Doca (Esvaziar Aqui)</button>
+          <button class="btn primary" id="btnPullDock">2. Puxar da Doca</button>
+        </div>
+
+        <div class="mini-out" id="jumpStatus">Doca pronta.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navegação inferior para Galaxy A36 / Mobile -->
+  <nav class="mobile-nav">
+    <button class="nav-btn active" data-target="pet">Pet</button>
+    <button class="nav-btn" data-target="rules">Regras/IA</button>
+    <button class="nav-btn" data-target="esp32">ESP32</button>
+    <button class="nav-btn" data-target="jump">Pulo</button>
+  </nav>
+
+  <script src="./js/heatshrink.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/dsl_compiler.js"></script>
+  <script src="./js/motor_executor.js"></script>
+  <script src="./js/esp32_visualizer.js"></script>
+  <script src="./js/github_jump.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
