@@ -1,6 +1,5 @@
 /*
- * dsl_compiler.js - Compilador da Linguagem de Regras -> Bytecode Micro-VM
- * Suporta: VAR, SE ... ENTAO / SENAO / FIM, REPITA N / FIM, falar(), rosto(), log(), sorteio()
+ * dsl_compiler.js - Compilador DSL -> Bytecode Micro-VM
  */
 (function (global) {
   const OP = {
@@ -40,19 +39,12 @@
       strings.push(s);
       return strings.length - 1;
     }
-    function emit(op, ...args) {
-      code.push(op, ...args);
-    }
-    function emitU16(val) {
-      code.push(val & 0xff, (val >>> 8) & 0xff);
-    }
+    function emit(op, ...args) { code.push(op, ...args); }
+    function emitU16(val) { code.push(val & 0xff, (val >>> 8) & 0xff); }
 
     function compileExpr(expr) {
       expr = expr.trim();
-      if (/^".*"$/.test(expr)) {
-        emit(OP.PUSH_STR, addStr(expr.slice(1, -1)));
-        return;
-      }
+      if (/^".*"$/.test(expr)) { emit(OP.PUSH_STR, addStr(expr.slice(1, -1))); return; }
       const sortMatch = expr.match(/^sorteio\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
       if (sortMatch) {
         emit(OP.PUSH_NUM); emitU16(parseInt(sortMatch[1], 10));
@@ -68,14 +60,8 @@
         emit(opMap[binMatch[2]]);
         return;
       }
-      if (/^\d+$/.test(expr)) {
-        emit(OP.PUSH_NUM); emitU16(parseInt(expr, 10));
-        return;
-      }
-      if (/^[a-zA-Z_]\w*$/.test(expr)) {
-        emit(OP.LOAD_VAR, getVarId(expr));
-        return;
-      }
+      if (/^\d+$/.test(expr)) { emit(OP.PUSH_NUM); emitU16(parseInt(expr, 10)); return; }
+      if (/^[a-zA-Z_]\w*$/.test(expr)) { emit(OP.LOAD_VAR, getVarId(expr)); return; }
       throw new Error("Expressão inválida: " + expr);
     }
 
@@ -85,11 +71,9 @@
 
       let m;
       if ((m = raw.match(/^VAR\s+([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]);
-        emit(OP.STORE_VAR, getVarId(m[1]));
+        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
       } else if ((m = raw.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]);
-        emit(OP.STORE_VAR, getVarId(m[1]));
+        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
       } else if ((m = raw.match(/^SE\s+(.+?)\s+ENT[ÃA]O$/i))) {
         compileExpr(m[1]);
         emit(OP.JMP_IF_FALSE);
@@ -137,14 +121,11 @@
           code[top.exitPatch + 1] = (target >>> 8) & 0xff;
         }
       } else if ((m = raw.match(/^falar\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_FALAR);
+        compileExpr(m[1]); emit(OP.CALL_FALAR);
       } else if ((m = raw.match(/^rosto\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_ROSTO);
+        compileExpr(m[1]); emit(OP.CALL_ROSTO);
       } else if ((m = raw.match(/^log\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_LOG);
+        compileExpr(m[1]); emit(OP.CALL_LOG);
       } else {
         throw new Error("Comando desconhecido na linha " + (i + 1) + ": " + raw);
       }
@@ -152,7 +133,6 @@
     if (blockStack.length > 0) throw new Error("Bloco SE/REPITA sem FIM.");
     emit(OP.HALT);
 
-    // Empacota bytecode + tabela de strings em Uint8Array unico
     const strBytes = new TextEncoder().encode(strings.join("\0"));
     const header = new Uint8Array(4);
     header[0] = code.length & 0xff;
@@ -164,7 +144,7 @@
     full.set(header, 0);
     full.set(code, 4);
     full.set(strBytes, 4 + code.length);
-    return { OP, code: new Uint8Array(code), strings, packed: full };
+    return { OP, code: new Uint8Array(code), strings, varMap: vars, packed: full };
   }
 
   global.DSLCompiler = { OP, compile };

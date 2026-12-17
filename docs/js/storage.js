@@ -1,5 +1,5 @@
 /*
- * storage.js - Persistencia Offline-First (localStorage + IndexedDB)
+ * storage.js - Persistencia Offline-First (Chaves preservadas 100%)
  */
 (function (global) {
   const KEYS = {
@@ -23,60 +23,28 @@
     return u8;
   }
 
-  function saveSoulBytes(u8) {
-    localStorage.setItem(KEYS.SOUL_B64, toB64(u8));
-  }
-
+  function saveSoulBytes(u8) { localStorage.setItem(KEYS.SOUL_B64, toB64(u8)); }
   function loadSoulBytes() {
     const b64 = localStorage.getItem(KEYS.SOUL_B64);
     return b64 ? fromB64(b64) : null;
   }
-
-  function saveDSL(text) {
-    localStorage.setItem(KEYS.DSL, text);
-  }
-
-  function loadDSL(fallback) {
-    return localStorage.getItem(KEYS.DSL) || fallback;
-  }
-
-  function saveLogs(arr) {
-    localStorage.setItem(KEYS.LOG_EVENTS, JSON.stringify(arr.slice(-120)));
-  }
-
+  function saveDSL(text) { localStorage.setItem(KEYS.DSL, text); }
+  function loadDSL(fallback) { return localStorage.getItem(KEYS.DSL) || fallback; }
+  function saveLogs(arr) { localStorage.setItem(KEYS.LOG_EVENTS, JSON.stringify(arr.slice(-120))); }
   function loadLogs() {
-    try {
-      return JSON.parse(localStorage.getItem(KEYS.LOG_EVENTS) || "[]");
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(KEYS.LOG_EVENTS) || "[]"); } catch { return []; }
   }
-
-  function setEmptyBody(flag) {
-    localStorage.setItem(KEYS.EMPTY_BODY, flag ? "1" : "0");
-  }
-
-  function isEmptyBody() {
-    return localStorage.getItem(KEYS.EMPTY_BODY) === "1";
-  }
-
+  function setEmptyBody(flag) { localStorage.setItem(KEYS.EMPTY_BODY, flag ? "1" : "0"); }
+  function isEmptyBody() { return localStorage.getItem(KEYS.EMPTY_BODY) === "1"; }
   function wipeLocalPet() {
     localStorage.removeItem(KEYS.SOUL_B64);
     localStorage.removeItem(KEYS.DSL);
     localStorage.removeItem(KEYS.LOG_EVENTS);
     setEmptyBody(true);
   }
-
-  function saveGitHubCfg(cfg) {
-    localStorage.setItem(KEYS.GH_CFG, JSON.stringify(cfg));
-  }
-
+  function saveGitHubCfg(cfg) { localStorage.setItem(KEYS.GH_CFG, JSON.stringify(cfg)); }
   function loadGitHubCfg() {
-    try {
-      return JSON.parse(localStorage.getItem(KEYS.GH_CFG) || "{}");
-    } catch {
-      return {};
-    }
+    try { return JSON.parse(localStorage.getItem(KEYS.GH_CFG) || "{}"); } catch { return {}; }
   }
 
   global.PetStorage = {

@@ -40,7 +40,7 @@ body {
 .dashboard {
   flex: 1;
   display: grid;
-  grid-template-columns: 360px 1fr 380px;
+  grid-template-columns: 380px 1fr 400px;
   gap: 14px;
   padding: 14px;
   max-width: 1920px;
@@ -48,8 +48,7 @@ body {
   margin: 0 auto;
 }
 .panel { display: flex; flex-direction: column; gap: 14px; }
-.panel[data-tab="esp32"] { grid-column: 3; }
-.panel[data-tab="jump"] { grid-column: 3; }
+.panel[data-tab="esp32"], .panel[data-tab="jump"] { grid-column: 3; }
 
 .card {
   background: var(--card);
@@ -62,13 +61,14 @@ body {
 }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 h3 { font-size: 15px; font-weight: 600; }
-.muted { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.muted { font-size: 12px; color: var(--muted); line-height: 1.45; }
+code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--accent); font-size: 11px; }
 
-/* Relógio */
+/* Relógio 6 Botões */
 .watch-bezel {
   background: #05070c;
   border: 2px solid #273244;
-  border-radius: 18px;
+  border-radius: 20px;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -79,32 +79,68 @@ h3 { font-size: 15px; font-weight: 600; }
   border: 1px solid #1e3a2f;
   border-radius: 10px;
   padding: 12px;
-  min-height: 150px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  transition: background 0.2s ease, opacity 0.2s ease;
 }
+.watch-screen.screen-off {
+  background: #030506;
+  border-color: #111827;
+}
+.watch-screen.screen-off .pet-face { color: #334155; font-size: 16px; }
+.watch-screen.screen-off .pet-speech,
+.watch-screen.screen-off .watch-menu-bar,
+.watch-screen.screen-off .watch-header { opacity: 0.25; }
+
 .watch-header { display: flex; justify-content: space-between; font-size: 12px; color: #6ee7b7; font-family: monospace; }
 .pet-face {
   font-family: monospace;
-  font-size: 28px;
+  font-size: 26px;
   text-align: center;
   color: #a7f3d0;
-  margin: 10px 0;
+  margin: 8px 0;
 }
-.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; }
-.watch-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; display: flex; align-items: center; justify-content: center; }
+.watch-menu-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid #1f4d3d;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #6ee7b7;
+  font-family: monospace;
+}
+
+.watch-buttons-6 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
 .hw-btn {
-  background: #1f2937; color: var(--text); border: 1px solid #374151;
-  border-radius: 8px; padding: 10px 6px; font-size: 12px; cursor: pointer;
-  min-height: 44px;
+  background: #1f2937;
+  color: var(--text);
+  border: 1px solid #374151;
+  border-radius: 10px;
+  padding: 10px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 46px;
 }
-.hw-btn:active { transform: scale(0.97); }
+.hw-btn:active { transform: scale(0.96); }
+.hw-ok { background: #0f2e24; border-color: #10b981; color: #6ee7b7; }
+.hw-star { background: #1e1b4b; border-color: #6366f1; color: #c7d2fe; }
+.hw-power { background: #29151a; border-color: #ef4444; color: #fca5a5; }
 
 /* Editor & Log */
 textarea#dslEditor {
   width: 100%;
-  min-height: 260px;
+  min-height: 270px;
   background: #070a10;
   color: #93c5fd;
   border: 1px solid var(--border);
@@ -114,6 +150,16 @@ textarea#dslEditor {
   font-size: 13px;
   line-height: 1.45;
   resize: vertical;
+}
+textarea#quickPkgBox {
+  width: 100%;
+  background: #070a10;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  font-family: monospace;
+  font-size: 11px;
 }
 .compile-status { font-size: 12px; color: var(--ok); }
 .compile-status.err { color: var(--danger); }
@@ -134,22 +180,29 @@ textarea#dslEditor {
 .btn {
   border: none; border-radius: 8px; padding: 10px 12px; font-size: 13px;
   font-weight: 600; cursor: pointer; min-height: 42px;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .btn.primary { background: var(--accent); color: #041019; }
 .btn.secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
 .btn.danger { background: var(--danger); color: #fff; }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .mini-out {
   background: #070a10; border: 1px solid var(--border); border-radius: 8px;
   padding: 8px 10px; font-size: 12px; font-family: monospace; color: var(--muted);
+  word-break: break-word;
 }
 
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .field input, .field select {
   background: #070a10; color: var(--text); border: 1px solid var(--border);
-  border-radius: 8px; padding: 10px; font-size: 13px; min-height: 42px;
+  border-radius: 8px; padding: 10px; font-size: 13px; min-height: 42px; width: 100%;
 }
+.inline-field { display: flex; gap: 6px; }
 .hidden { display: none; }
+.steps-list { padding-left: 18px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.help-details summary { font-size: 12px; color: var(--accent); cursor: pointer; font-weight: 600; }
+.help-details p { margin-top: 6px; }
 
 /* Medidor ESP32 */
 .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

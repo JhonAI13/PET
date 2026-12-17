@@ -24,7 +24,6 @@ static void quarter_round(uint32_t *a, uint32_t *b, uint32_t *c, uint32_t *d) {
     *c += *d; *b ^= *c; *b = rotl32(*b, 7);
 }
 
-/* Mistura unidirecional irreversivel da seed interna */
 static void alma_mutate(uint32_t tweak) {
     g_counter++;
     g_seed[0] ^= g_counter;
@@ -67,14 +66,13 @@ void alma_set_gen_id(uint32_t new_gen_id) {
     }
 }
 
-/* Nascimento Unico: so aceita se ainda nao nasceu */
 uint32_t alma_init_birth(
     uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3,
     uint32_t s4, uint32_t s5, uint32_t s6, uint32_t s7,
     uint32_t timestamp_s
 ) {
     if (g_born) {
-        return 0; /* Protecao contra reset/clone */
+        return 0;
     }
     g_seed[0] = s0 ^ 0x61707865u;
     g_seed[1] = s1 ^ 0x3320646Eu;
@@ -119,14 +117,6 @@ static uint32_t read_u32_le(const uint8_t *p) {
          | ((uint32_t)p[3] << 24);
 }
 
-/*
- * Exporta alma.soul (48 bytes) para o buffer indicado:
- * [0..3]   Magic "ALMA"
- * [4..7]   gen_id
- * [8..11]  counter
- * [12..43] 8x uint32_t estado
- * [44..47] CRC32 dos bytes 0..43
- */
 uint32_t alma_export_soul(uint8_t *out_buf) {
     if (!g_born || !out_buf) return 0;
     out_buf[0] = 'A'; out_buf[1] = 'L'; out_buf[2] = 'M'; out_buf[3] = 'A';

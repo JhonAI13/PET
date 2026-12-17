@@ -1,5 +1,5 @@
 /*
- * github_jump.js - Pulo Indivisivel (2 Botoes) via Gist Privado ou Repositorio Privado
+ * github_jump.js - Pulo Indivisivel (Gist Privado ou Repositorio Privado)
  */
 (function (global) {
   async function ghFetch(url, token, options = {}) {
@@ -43,10 +43,7 @@
     } else {
       const url = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}`;
       let sha = undefined;
-      try {
-        const cur = await ghFetch(url, cfg.token);
-        sha = cur.sha;
-      } catch {}
+      try { const cur = await ghFetch(url, cfg.token); sha = cur.sha; } catch {}
       const b64 = btoa(unescape(encodeURIComponent(content)));
       await ghFetch(url, cfg.token, {
         method: "PUT",
@@ -69,7 +66,6 @@
       if (pkg.estado === "EM_POSSE") {
         throw new Error("Bloqueado: pacote já está EM_POSSE de outro corpo (anti-clone)!");
       }
-      // Marca como EM_POSSE na doca
       pkg.estado = "EM_POSSE";
       await ghFetch("https://api.github.com/gists/" + cfg.gistId, cfg.token, {
         method: "PATCH",

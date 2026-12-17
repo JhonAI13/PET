@@ -26,7 +26,6 @@ class TestStage0(unittest.TestCase):
         ok = self.exp["alma_init_birth"](self.store, 11, 22, 33, 44, 55, 66, 77, 88, 1700000000)
         self.assertEqual(ok, 1)
         self.assertEqual(self.exp["alma_is_born"](self.store), 1)
-        # Nao permite segundo nascimento
         self.assertEqual(self.exp["alma_init_birth"](self.store, 1, 2, 3, 4, 5, 6, 7, 8, 1700000001), 0)
 
         rolls = [self.exp["alma_roll_u32"](self.store) for _ in range(10)]
@@ -46,17 +45,18 @@ class TestStage0(unittest.TestCase):
         mem = self.exp["memory"]
         soul_bytes = bytes(mem.read(self.store, ptr, ptr + 48))
         self.assertEqual(soul_bytes[:4], b"ALMA")
-
-        # Importa valido
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 1)
 
-        # Corrompe 1 byte -> deve falhar no CRC32
         corrupted = bytearray(soul_bytes)
         corrupted[20] ^= 0xFF
         mem.write(self.store, bytes(corrupted), ptr)
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 0)
 
-    def test_docs_assets_exist(self):
+    def test_six_buttons_and_assets_exist(self):
+        html = (DOCS / "index.html").read_text(encoding="utf-8")
+        for btn_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower"]:
+            self.assertIn(btn_id, html)
+
         required = [
             DOCS / "index.html",
             DOCS / "manifest.json",

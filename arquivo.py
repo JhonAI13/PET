@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """
-Fábrica e Validador do Estágio 0 - Projeto Pet-Relógio Evolutivo
-Gera:
-  - src/alma_core.c (Alma em C puro, freestanding, portável para ESP32)
-  - docs/ (Site estático + PWA para GitHub Pages: FullHD 16:9 e Galaxy A36)
-  - docs/wasm/alma_core.wasm (compilado via ziglang)
-  - tests/test_stage0.py (testes automatizados via wasmtime)
-  - .github/workflows/sonho_leve.yml (CI opcional)
+Fábrica e Validador do Estágio 0 (v2 - 6 Botões + Pulo Facilitado)
+Preserva 100% de compatibilidade com almas já nascidas no localStorage.
 """
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import unittest
@@ -53,7 +47,6 @@ static void quarter_round(uint32_t *a, uint32_t *b, uint32_t *c, uint32_t *d) {
     *c += *d; *b ^= *c; *b = rotl32(*b, 7);
 }
 
-/* Mistura unidirecional irreversivel da seed interna */
 static void alma_mutate(uint32_t tweak) {
     g_counter++;
     g_seed[0] ^= g_counter;
@@ -96,14 +89,13 @@ void alma_set_gen_id(uint32_t new_gen_id) {
     }
 }
 
-/* Nascimento Unico: so aceita se ainda nao nasceu */
 uint32_t alma_init_birth(
     uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3,
     uint32_t s4, uint32_t s5, uint32_t s6, uint32_t s7,
     uint32_t timestamp_s
 ) {
     if (g_born) {
-        return 0; /* Protecao contra reset/clone */
+        return 0;
     }
     g_seed[0] = s0 ^ 0x61707865u;
     g_seed[1] = s1 ^ 0x3320646Eu;
@@ -148,14 +140,6 @@ static uint32_t read_u32_le(const uint8_t *p) {
          | ((uint32_t)p[3] << 24);
 }
 
-/*
- * Exporta alma.soul (48 bytes) para o buffer indicado:
- * [0..3]   Magic "ALMA"
- * [4..7]   gen_id
- * [8..11]  counter
- * [12..43] 8x uint32_t estado
- * [44..47] CRC32 dos bytes 0..43
- */
 uint32_t alma_export_soul(uint8_t *out_buf) {
     if (!g_born || !out_buf) return 0;
     out_buf[0] = 'A'; out_buf[1] = 'L'; out_buf[2] = 'M'; out_buf[3] = 'A';
@@ -209,34 +193,45 @@ INDEX_HTML = r'''<!DOCTYPE html>
     </div>
     <div class="top-meta">
       <span id="genBadge">gen_id: 0</span>
-      <span id="offlineBadge">Offline Ready</span>
+      <span id="powerBadge">Tela: ON</span>
     </div>
   </header>
 
   <main class="dashboard">
-    <!-- ABA 1: PET / RELÓGIO -->
+    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES -->
     <section class="panel active" data-tab="pet">
       <div class="card watch-card">
         <div class="watch-bezel">
           <div class="watch-screen" id="watchScreen">
             <div class="watch-header">
               <span id="watchClock">00:00</span>
-              <span id="watchState">OK</span>
+              <span id="watchState">ATIVO</span>
             </div>
             <pre class="pet-face" id="petFace">( • ‿ • )</pre>
-            <div class="pet-speech" id="petSpeech">Modo Dummy ativo. Teste tudo antes do Nascimento Único!</div>
+            <div class="pet-speech" id="petSpeech">Use ◀ ▶ para escolher e ✓ para confirmar.</div>
+            <div class="watch-menu-bar" id="watchMenuBar">
+              <span>◀</span>
+              <strong id="menuLabel">Oi / Carinho</strong>
+              <span>▶</span>
+            </div>
           </div>
-          <div class="watch-buttons">
-            <button class="hw-btn" id="btnA" title="Botão A (Interagir)">A · Interagir</button>
-            <button class="hw-btn" id="btnB" title="Botão B (Ciclo)">B · Ciclo</button>
-            <button class="hw-btn" id="btnC" title="Botão C (Descansar)">C · Descanso</button>
+
+          <!-- 6 BOTÕES DO RELÓGIO -->
+          <div class="watch-buttons-6">
+            <button class="hw-btn" id="btnLeft" title="Esquerda">◀</button>
+            <button class="hw-btn hw-ok" id="btnOk" title="Confirmar">✓ OK</button>
+            <button class="hw-btn" id="btnRight" title="Direita">▶</button>
+
+            <button class="hw-btn" id="btnBack" title="Voltar / Cancelar">↩ Voltar</button>
+            <button class="hw-btn hw-star" id="btnStar" title="Respiração Guiada">★ Respirar</button>
+            <button class="hw-btn hw-power" id="btnPower" title="Ligar / Desligar Tela">⏻ Tela</button>
           </div>
         </div>
       </div>
 
       <div class="card soul-card">
         <h3>Identidade &amp; Alma (C / WASM)</h3>
-        <p class="muted" id="soulInfo">Rodando no modo Boneco Dummy (sem alma fixa).</p>
+        <p class="muted" id="soulInfo">Carregando Alma...</p>
         <div class="btn-row">
           <button class="btn primary" id="btnBirth">Nascimento Único</button>
           <button class="btn secondary" id="btnTestRoll">Testar Sorteio</button>
@@ -251,6 +246,7 @@ INDEX_HTML = r'''<!DOCTYPE html>
         <div class="card-head">
           <h3>Regras (DSL → Bytecode)</h3>
           <div class="btn-row">
+            <button class="btn ghost" id="btnLoadTemplate">Modelo 6 Botões</button>
             <button class="btn secondary" id="btnCompileRun">Compilar &amp; Rodar</button>
             <button class="btn primary" id="btnCopyPrompt">Copiar p/ IA</button>
           </div>
@@ -313,29 +309,68 @@ INDEX_HTML = r'''<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- ABA 4: PULO GITHUB -->
+    <!-- ABA 4: PULO FACILITADO -->
     <section class="panel" data-tab="jump">
       <div class="card">
-        <h3>Pulo Indivisível via GitHub</h3>
-        <p class="muted">O token fica salvo apenas localmente no navegador deste aparelho.</p>
+        <h3>Como funciona o Pulo (Sem Clones)</h3>
+        <ol class="steps-list">
+          <li><strong>No aparelho atual (ex: PC):</strong> você <em>Solta</em> o Pet. Este aparelho vira casinha vazia (<code>CORPO_VAZIO</code>).</li>
+          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma continua exatamente a mesma!</li>
+        </ol>
+      </div>
+
+      <!-- MODO A: PULO RÁPIDO SEM TOKEN -->
+      <div class="card">
+        <h3>Jeito Rápido (Sem Token — Código ou Arquivo)</h3>
+        <p class="muted">Gera um pacote único, esvazia este aparelho e você envia o código/arquivo pro A36.</p>
+        <div class="btn-row">
+          <button class="btn danger" id="btnQuickExport">1. Soltar &amp; Baixar .soulpkg</button>
+          <button class="btn secondary" id="btnQuickCopy">Soltar &amp; Copiar Código</button>
+        </div>
+        <textarea id="quickPkgBox" rows="3" placeholder="Cole aqui o código de pulo recebido ou escolha o arquivo .soulpkg abaixo..."></textarea>
+        <div class="btn-row">
+          <label class="btn secondary file-btn">
+            Escolher .soulpkg
+            <input type="file" id="quickFileInput" accept=".soulpkg,.json" hidden />
+          </label>
+          <button class="btn primary" id="btnQuickImport">2. Receber Pet Aqui</button>
+        </div>
+        <div class="mini-out" id="quickJumpStatus">Pronto para pulo rápido.</div>
+      </div>
+
+      <!-- MODO B: PULO AUTOMÁTICO VIA GITHUB -->
+      <div class="card">
+        <h3>Jeito Automático (Doca GitHub)</h3>
+        <details class="help-details">
+          <summary>Não sabe pegar o Token? Clique aqui (30 segundos)</summary>
+          <p class="muted">
+            1. Acesse <code>github.com/settings/tokens</code> → <strong>Tokens (classic)</strong> → <strong>Generate new token</strong>.<br/>
+            2. Marque só a caixinha <strong>gist</strong> e gere.<br/>
+            3. Cole o token no PC e clique em <strong>Soltar na Doca</strong>. Vai aparecer um <strong>Gist ID</strong>.<br/>
+            4. No Galaxy A36, cole o mesmo Token + Gist ID e clique em <strong>Puxar da Doca</strong>.
+          </p>
+        </details>
 
         <label class="field">
           <span>Modo da Doca</span>
           <select id="dockMode">
-            <option value="gist">GitHub Gist Privado (Mais simples)</option>
+            <option value="gist">GitHub Gist Privado (Mais fácil)</option>
             <option value="repo">Repositório Privado (Dispara Actions)</option>
           </select>
         </label>
 
         <label class="field">
-          <span>GitHub Token (PAT)</span>
+          <span>GitHub Token (salvo só neste navegador)</span>
           <input type="password" id="ghToken" placeholder="ghp_... ou github_pat_..." />
         </label>
 
         <div id="gistFields">
           <label class="field">
-            <span>Gist ID (vazio = cria novo ao Soltar)</span>
-            <input type="text" id="ghGistId" placeholder="ex: a1b2c3d4e5f6..." />
+            <span>Gist ID (deixe vazio na 1ª vez no PC)</span>
+            <div class="inline-field">
+              <input type="text" id="ghGistId" placeholder="Gerado ao Soltar pela 1ª vez" />
+              <button class="btn ghost" id="btnCopyGistId" type="button">Copiar</button>
+            </div>
           </label>
         </div>
 
@@ -351,7 +386,7 @@ INDEX_HTML = r'''<!DOCTYPE html>
         </div>
 
         <div class="btn-row">
-          <button class="btn danger" id="btnDropDock">1. Soltar na Doca (Esvaziar Aqui)</button>
+          <button class="btn danger" id="btnDropDock">1. Soltar na Doca</button>
           <button class="btn primary" id="btnPullDock">2. Puxar da Doca</button>
         </div>
 
@@ -360,7 +395,6 @@ INDEX_HTML = r'''<!DOCTYPE html>
     </section>
   </main>
 
-  <!-- Navegação inferior para Galaxy A36 / Mobile -->
   <nav class="mobile-nav">
     <button class="nav-btn active" data-target="pet">Pet</button>
     <button class="nav-btn" data-target="rules">Regras/IA</button>
@@ -422,7 +456,7 @@ body {
 .dashboard {
   flex: 1;
   display: grid;
-  grid-template-columns: 360px 1fr 380px;
+  grid-template-columns: 380px 1fr 400px;
   gap: 14px;
   padding: 14px;
   max-width: 1920px;
@@ -430,8 +464,7 @@ body {
   margin: 0 auto;
 }
 .panel { display: flex; flex-direction: column; gap: 14px; }
-.panel[data-tab="esp32"] { grid-column: 3; }
-.panel[data-tab="jump"] { grid-column: 3; }
+.panel[data-tab="esp32"], .panel[data-tab="jump"] { grid-column: 3; }
 
 .card {
   background: var(--card);
@@ -444,13 +477,14 @@ body {
 }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 h3 { font-size: 15px; font-weight: 600; }
-.muted { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.muted { font-size: 12px; color: var(--muted); line-height: 1.45; }
+code { background: #070a10; padding: 1px 5px; border-radius: 4px; color: var(--accent); font-size: 11px; }
 
-/* Relógio */
+/* Relógio 6 Botões */
 .watch-bezel {
   background: #05070c;
   border: 2px solid #273244;
-  border-radius: 18px;
+  border-radius: 20px;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -461,32 +495,68 @@ h3 { font-size: 15px; font-weight: 600; }
   border: 1px solid #1e3a2f;
   border-radius: 10px;
   padding: 12px;
-  min-height: 150px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  transition: background 0.2s ease, opacity 0.2s ease;
 }
+.watch-screen.screen-off {
+  background: #030506;
+  border-color: #111827;
+}
+.watch-screen.screen-off .pet-face { color: #334155; font-size: 16px; }
+.watch-screen.screen-off .pet-speech,
+.watch-screen.screen-off .watch-menu-bar,
+.watch-screen.screen-off .watch-header { opacity: 0.25; }
+
 .watch-header { display: flex; justify-content: space-between; font-size: 12px; color: #6ee7b7; font-family: monospace; }
 .pet-face {
   font-family: monospace;
-  font-size: 28px;
+  font-size: 26px;
   text-align: center;
   color: #a7f3d0;
-  margin: 10px 0;
+  margin: 8px 0;
 }
-.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; }
-.watch-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pet-speech { font-size: 13px; color: #d1fae5; text-align: center; min-height: 36px; display: flex; align-items: center; justify-content: center; }
+.watch-menu-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid #1f4d3d;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #6ee7b7;
+  font-family: monospace;
+}
+
+.watch-buttons-6 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
 .hw-btn {
-  background: #1f2937; color: var(--text); border: 1px solid #374151;
-  border-radius: 8px; padding: 10px 6px; font-size: 12px; cursor: pointer;
-  min-height: 44px;
+  background: #1f2937;
+  color: var(--text);
+  border: 1px solid #374151;
+  border-radius: 10px;
+  padding: 10px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 46px;
 }
-.hw-btn:active { transform: scale(0.97); }
+.hw-btn:active { transform: scale(0.96); }
+.hw-ok { background: #0f2e24; border-color: #10b981; color: #6ee7b7; }
+.hw-star { background: #1e1b4b; border-color: #6366f1; color: #c7d2fe; }
+.hw-power { background: #29151a; border-color: #ef4444; color: #fca5a5; }
 
 /* Editor & Log */
 textarea#dslEditor {
   width: 100%;
-  min-height: 260px;
+  min-height: 270px;
   background: #070a10;
   color: #93c5fd;
   border: 1px solid var(--border);
@@ -496,6 +566,16 @@ textarea#dslEditor {
   font-size: 13px;
   line-height: 1.45;
   resize: vertical;
+}
+textarea#quickPkgBox {
+  width: 100%;
+  background: #070a10;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  font-family: monospace;
+  font-size: 11px;
 }
 .compile-status { font-size: 12px; color: var(--ok); }
 .compile-status.err { color: var(--danger); }
@@ -516,22 +596,29 @@ textarea#dslEditor {
 .btn {
   border: none; border-radius: 8px; padding: 10px 12px; font-size: 13px;
   font-weight: 600; cursor: pointer; min-height: 42px;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .btn.primary { background: var(--accent); color: #041019; }
 .btn.secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
 .btn.danger { background: var(--danger); color: #fff; }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .mini-out {
   background: #070a10; border: 1px solid var(--border); border-radius: 8px;
   padding: 8px 10px; font-size: 12px; font-family: monospace; color: var(--muted);
+  word-break: break-word;
 }
 
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .field input, .field select {
   background: #070a10; color: var(--text); border: 1px solid var(--border);
-  border-radius: 8px; padding: 10px; font-size: 13px; min-height: 42px;
+  border-radius: 8px; padding: 10px; font-size: 13px; min-height: 42px; width: 100%;
 }
+.inline-field { display: flex; gap: 6px; }
 .hidden { display: none; }
+.steps-list { padding-left: 18px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.help-details summary { font-size: 12px; color: var(--accent); cursor: pointer; font-weight: 600; }
+.help-details p { margin-top: 6px; }
 
 /* Medidor ESP32 */
 .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -586,37 +673,22 @@ HEATSHRINK_JS = r'''/*
   const MAX_MATCH = 17;
 
   class BitWriter {
-    constructor() {
-      this.bytes = [];
-      this.cur = 0;
-      this.bits = 0;
-    }
+    constructor() { this.bytes = []; this.cur = 0; this.bits = 0; }
     writeBits(val, count) {
       for (let i = count - 1; i >= 0; i--) {
         this.cur = (this.cur << 1) | ((val >>> i) & 1);
         this.bits++;
-        if (this.bits === 8) {
-          this.bytes.push(this.cur);
-          this.cur = 0;
-          this.bits = 0;
-        }
+        if (this.bits === 8) { this.bytes.push(this.cur); this.cur = 0; this.bits = 0; }
       }
     }
     finish() {
-      if (this.bits > 0) {
-        this.cur <<= (8 - this.bits);
-        this.bytes.push(this.cur);
-      }
+      if (this.bits > 0) { this.cur <<= (8 - this.bits); this.bytes.push(this.cur); }
       return new Uint8Array(this.bytes);
     }
   }
 
   class BitReader {
-    constructor(u8) {
-      this.u8 = u8;
-      this.byteIdx = 0;
-      this.bitIdx = 0;
-    }
+    constructor(u8) { this.u8 = u8; this.byteIdx = 0; this.bitIdx = 0; }
     readBits(count) {
       let val = 0;
       for (let i = 0; i < count; i++) {
@@ -624,10 +696,7 @@ HEATSHRINK_JS = r'''/*
         const b = (this.u8[this.byteIdx] >>> (7 - this.bitIdx)) & 1;
         val = (val << 1) | b;
         this.bitIdx++;
-        if (this.bitIdx === 8) {
-          this.bitIdx = 0;
-          this.byteIdx++;
-        }
+        if (this.bitIdx === 8) { this.bitIdx = 0; this.byteIdx++; }
       }
       return val;
     }
@@ -636,32 +705,25 @@ HEATSHRINK_JS = r'''/*
   function compress(input) {
     const data = input instanceof Uint8Array ? input : new TextEncoder().encode(String(input));
     const bw = new BitWriter();
-    // Cabecalho de tamanho original (2 bytes LE)
     bw.writeBits(data.length & 0xff, 8);
     bw.writeBits((data.length >>> 8) & 0xff, 8);
 
     let i = 0;
     while (i < data.length) {
-      let bestLen = 0;
-      let bestDist = 0;
+      let bestLen = 0, bestDist = 0;
       const start = Math.max(0, i - WINDOW_SIZE);
       for (let j = start; j < i; j++) {
         let len = 0;
-        while (len < MAX_MATCH && i + len < data.length && data[j + len] === data[i + len]) {
-          len++;
-        }
-        if (len >= MIN_MATCH && len > bestLen) {
-          bestLen = len;
-          bestDist = i - j;
-        }
+        while (len < MAX_MATCH && i + len < data.length && data[j + len] === data[i + len]) len++;
+        if (len >= MIN_MATCH && len > bestLen) { bestLen = len; bestDist = i - j; }
       }
       if (bestLen >= MIN_MATCH) {
-        bw.writeBits(0, 1); // backreference
+        bw.writeBits(0, 1);
         bw.writeBits(bestDist - 1, 8);
         bw.writeBits(bestLen - MIN_MATCH, 4);
         i += bestLen;
       } else {
-        bw.writeBits(1, 1); // literal
+        bw.writeBits(1, 1);
         bw.writeBits(data[i], 8);
         i += 1;
       }
@@ -672,8 +734,7 @@ HEATSHRINK_JS = r'''/*
   function decompress(u8) {
     if (!u8 || u8.length < 2) return new Uint8Array(0);
     const br = new BitReader(u8);
-    const lo = br.readBits(8);
-    const hi = br.readBits(8);
+    const lo = br.readBits(8), hi = br.readBits(8);
     const outLen = lo | (hi << 8);
     const out = [];
     while (out.length < outLen) {
@@ -686,9 +747,7 @@ HEATSHRINK_JS = r'''/*
       } else {
         const dist = br.readBits(8) + 1;
         const len = br.readBits(4) + MIN_MATCH;
-        for (let k = 0; k < len; k++) {
-          out.push(out[out.length - dist]);
-        }
+        for (let k = 0; k < len; k++) out.push(out[out.length - dist]);
       }
     }
     return new Uint8Array(out);
@@ -700,7 +759,7 @@ HEATSHRINK_JS = r'''/*
 
 
 STORAGE_JS = r'''/*
- * storage.js - Persistencia Offline-First (localStorage + IndexedDB)
+ * storage.js - Persistencia Offline-First (Chaves preservadas 100%)
  */
 (function (global) {
   const KEYS = {
@@ -724,60 +783,28 @@ STORAGE_JS = r'''/*
     return u8;
   }
 
-  function saveSoulBytes(u8) {
-    localStorage.setItem(KEYS.SOUL_B64, toB64(u8));
-  }
-
+  function saveSoulBytes(u8) { localStorage.setItem(KEYS.SOUL_B64, toB64(u8)); }
   function loadSoulBytes() {
     const b64 = localStorage.getItem(KEYS.SOUL_B64);
     return b64 ? fromB64(b64) : null;
   }
-
-  function saveDSL(text) {
-    localStorage.setItem(KEYS.DSL, text);
-  }
-
-  function loadDSL(fallback) {
-    return localStorage.getItem(KEYS.DSL) || fallback;
-  }
-
-  function saveLogs(arr) {
-    localStorage.setItem(KEYS.LOG_EVENTS, JSON.stringify(arr.slice(-120)));
-  }
-
+  function saveDSL(text) { localStorage.setItem(KEYS.DSL, text); }
+  function loadDSL(fallback) { return localStorage.getItem(KEYS.DSL) || fallback; }
+  function saveLogs(arr) { localStorage.setItem(KEYS.LOG_EVENTS, JSON.stringify(arr.slice(-120))); }
   function loadLogs() {
-    try {
-      return JSON.parse(localStorage.getItem(KEYS.LOG_EVENTS) || "[]");
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(KEYS.LOG_EVENTS) || "[]"); } catch { return []; }
   }
-
-  function setEmptyBody(flag) {
-    localStorage.setItem(KEYS.EMPTY_BODY, flag ? "1" : "0");
-  }
-
-  function isEmptyBody() {
-    return localStorage.getItem(KEYS.EMPTY_BODY) === "1";
-  }
-
+  function setEmptyBody(flag) { localStorage.setItem(KEYS.EMPTY_BODY, flag ? "1" : "0"); }
+  function isEmptyBody() { return localStorage.getItem(KEYS.EMPTY_BODY) === "1"; }
   function wipeLocalPet() {
     localStorage.removeItem(KEYS.SOUL_B64);
     localStorage.removeItem(KEYS.DSL);
     localStorage.removeItem(KEYS.LOG_EVENTS);
     setEmptyBody(true);
   }
-
-  function saveGitHubCfg(cfg) {
-    localStorage.setItem(KEYS.GH_CFG, JSON.stringify(cfg));
-  }
-
+  function saveGitHubCfg(cfg) { localStorage.setItem(KEYS.GH_CFG, JSON.stringify(cfg)); }
   function loadGitHubCfg() {
-    try {
-      return JSON.parse(localStorage.getItem(KEYS.GH_CFG) || "{}");
-    } catch {
-      return {};
-    }
+    try { return JSON.parse(localStorage.getItem(KEYS.GH_CFG) || "{}"); } catch { return {}; }
   }
 
   global.PetStorage = {
@@ -793,8 +820,7 @@ STORAGE_JS = r'''/*
 
 
 DSL_COMPILER_JS = r'''/*
- * dsl_compiler.js - Compilador da Linguagem de Regras -> Bytecode Micro-VM
- * Suporta: VAR, SE ... ENTAO / SENAO / FIM, REPITA N / FIM, falar(), rosto(), log(), sorteio()
+ * dsl_compiler.js - Compilador DSL -> Bytecode Micro-VM
  */
 (function (global) {
   const OP = {
@@ -834,19 +860,12 @@ DSL_COMPILER_JS = r'''/*
       strings.push(s);
       return strings.length - 1;
     }
-    function emit(op, ...args) {
-      code.push(op, ...args);
-    }
-    function emitU16(val) {
-      code.push(val & 0xff, (val >>> 8) & 0xff);
-    }
+    function emit(op, ...args) { code.push(op, ...args); }
+    function emitU16(val) { code.push(val & 0xff, (val >>> 8) & 0xff); }
 
     function compileExpr(expr) {
       expr = expr.trim();
-      if (/^".*"$/.test(expr)) {
-        emit(OP.PUSH_STR, addStr(expr.slice(1, -1)));
-        return;
-      }
+      if (/^".*"$/.test(expr)) { emit(OP.PUSH_STR, addStr(expr.slice(1, -1))); return; }
       const sortMatch = expr.match(/^sorteio\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
       if (sortMatch) {
         emit(OP.PUSH_NUM); emitU16(parseInt(sortMatch[1], 10));
@@ -862,14 +881,8 @@ DSL_COMPILER_JS = r'''/*
         emit(opMap[binMatch[2]]);
         return;
       }
-      if (/^\d+$/.test(expr)) {
-        emit(OP.PUSH_NUM); emitU16(parseInt(expr, 10));
-        return;
-      }
-      if (/^[a-zA-Z_]\w*$/.test(expr)) {
-        emit(OP.LOAD_VAR, getVarId(expr));
-        return;
-      }
+      if (/^\d+$/.test(expr)) { emit(OP.PUSH_NUM); emitU16(parseInt(expr, 10)); return; }
+      if (/^[a-zA-Z_]\w*$/.test(expr)) { emit(OP.LOAD_VAR, getVarId(expr)); return; }
       throw new Error("Expressão inválida: " + expr);
     }
 
@@ -879,11 +892,9 @@ DSL_COMPILER_JS = r'''/*
 
       let m;
       if ((m = raw.match(/^VAR\s+([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]);
-        emit(OP.STORE_VAR, getVarId(m[1]));
+        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
       } else if ((m = raw.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/))) {
-        compileExpr(m[2]);
-        emit(OP.STORE_VAR, getVarId(m[1]));
+        compileExpr(m[2]); emit(OP.STORE_VAR, getVarId(m[1]));
       } else if ((m = raw.match(/^SE\s+(.+?)\s+ENT[ÃA]O$/i))) {
         compileExpr(m[1]);
         emit(OP.JMP_IF_FALSE);
@@ -931,14 +942,11 @@ DSL_COMPILER_JS = r'''/*
           code[top.exitPatch + 1] = (target >>> 8) & 0xff;
         }
       } else if ((m = raw.match(/^falar\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_FALAR);
+        compileExpr(m[1]); emit(OP.CALL_FALAR);
       } else if ((m = raw.match(/^rosto\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_ROSTO);
+        compileExpr(m[1]); emit(OP.CALL_ROSTO);
       } else if ((m = raw.match(/^log\((.+)\)$/))) {
-        compileExpr(m[1]);
-        emit(OP.CALL_LOG);
+        compileExpr(m[1]); emit(OP.CALL_LOG);
       } else {
         throw new Error("Comando desconhecido na linha " + (i + 1) + ": " + raw);
       }
@@ -946,7 +954,6 @@ DSL_COMPILER_JS = r'''/*
     if (blockStack.length > 0) throw new Error("Bloco SE/REPITA sem FIM.");
     emit(OP.HALT);
 
-    // Empacota bytecode + tabela de strings em Uint8Array unico
     const strBytes = new TextEncoder().encode(strings.join("\0"));
     const header = new Uint8Array(4);
     header[0] = code.length & 0xff;
@@ -958,7 +965,7 @@ DSL_COMPILER_JS = r'''/*
     full.set(header, 0);
     full.set(code, 4);
     full.set(strBytes, 4 + code.length);
-    return { OP, code: new Uint8Array(code), strings, packed: full };
+    return { OP, code: new Uint8Array(code), strings, varMap: vars, packed: full };
   }
 
   global.DSLCompiler = { OP, compile };
@@ -968,17 +975,23 @@ DSL_COMPILER_JS = r'''/*
 
 MOTOR_EXECUTOR_JS = r'''/*
  * motor_executor.js - Motor Executor Simples (Estagio 0 -> C++ ESP32)
- * Zero inteligencia propria: apenas obedece o bytecode e consulta a Alma.
  */
 (function (global) {
-  const MAX_GAS = 500; // Trava anti-loop (Watchdog)
+  const MAX_GAS = 500;
 
-  function run(compiled, hooks) {
+  function run(compiled, hooks, initialVars = {}) {
     const { OP } = global.DSLCompiler;
     const code = compiled.code;
     const strings = compiled.strings;
     const stack = [];
     const vars = {};
+
+    if (compiled.varMap) {
+      for (const [k, v] of Object.entries(initialVars)) {
+        if (k in compiled.varMap) vars[compiled.varMap[k]] = v;
+      }
+    }
+
     let ip = 0;
     let gas = 0;
 
@@ -995,62 +1008,21 @@ MOTOR_EXECUTOR_JS = r'''/*
       }
       const op = code[ip++];
       switch (op) {
-        case OP.HALT:
-          return { gas };
-        case OP.PUSH_NUM:
-          stack.push(readU16());
-          break;
-        case OP.PUSH_STR:
-          stack.push(strings[code[ip++]] || "");
-          break;
-        case OP.LOAD_VAR:
-          stack.push(vars[code[ip++]] ?? 0);
-          break;
-        case OP.STORE_VAR:
-          vars[code[ip++]] = stack.pop();
-          break;
-        case OP.ADD: {
-          const b = stack.pop(), a = stack.pop();
-          stack.push(a + b);
-          break;
-        }
-        case OP.SUB: {
-          const b = stack.pop(), a = stack.pop();
-          stack.push(a - b);
-          break;
-        }
-        case OP.EQ: {
-          const b = stack.pop(), a = stack.pop();
-          stack.push(a === b ? 1 : 0);
-          break;
-        }
-        case OP.LT: {
-          const b = stack.pop(), a = stack.pop();
-          stack.push(a < b ? 1 : 0);
-          break;
-        }
-        case OP.GT: {
-          const b = stack.pop(), a = stack.pop();
-          stack.push(a > b ? 1 : 0);
-          break;
-        }
-        case OP.JMP:
-          ip = readU16();
-          break;
-        case OP.JMP_IF_FALSE: {
-          const target = readU16();
-          if (!stack.pop()) ip = target;
-          break;
-        }
-        case OP.CALL_FALAR:
-          hooks.onFalar(String(stack.pop()));
-          break;
-        case OP.CALL_ROSTO:
-          hooks.onRosto(String(stack.pop()));
-          break;
-        case OP.CALL_LOG:
-          hooks.onLog(String(stack.pop()));
-          break;
+        case OP.HALT: return { gas };
+        case OP.PUSH_NUM: stack.push(readU16()); break;
+        case OP.PUSH_STR: stack.push(strings[code[ip++]] || ""); break;
+        case OP.LOAD_VAR: stack.push(vars[code[ip++]] ?? 0); break;
+        case OP.STORE_VAR: vars[code[ip++]] = stack.pop(); break;
+        case OP.ADD: { const b = stack.pop(), a = stack.pop(); stack.push(a + b); break; }
+        case OP.SUB: { const b = stack.pop(), a = stack.pop(); stack.push(a - b); break; }
+        case OP.EQ:  { const b = stack.pop(), a = stack.pop(); stack.push(a === b ? 1 : 0); break; }
+        case OP.LT:  { const b = stack.pop(), a = stack.pop(); stack.push(a < b ? 1 : 0); break; }
+        case OP.GT:  { const b = stack.pop(), a = stack.pop(); stack.push(a > b ? 1 : 0); break; }
+        case OP.JMP: ip = readU16(); break;
+        case OP.JMP_IF_FALSE: { const t = readU16(); if (!stack.pop()) ip = t; break; }
+        case OP.CALL_FALAR: hooks.onFalar(String(stack.pop())); break;
+        case OP.CALL_ROSTO: hooks.onRosto(String(stack.pop())); break;
+        case OP.CALL_LOG:   hooks.onLog(String(stack.pop())); break;
         case OP.CALL_SORTEIO: {
           const max = stack.pop(), min = stack.pop();
           stack.push(hooks.onSorteio(min, max));
@@ -1073,18 +1045,18 @@ ESP32_VISUALIZER_JS = r'''/*
  * esp32_visualizer.js - Medidor em tempo real de Regras + Log comprimidos vs ESP32
  */
 (function (global) {
-  const RAM_TARGET_BYTES = 32 * 1024;       // 32 KB alvo seguro para Micro-VM + buffers
-  const FLASH_FREE_BYTES = 1500 * 1024;     // 1.5 MB livre tipico no ESP32 4MB
+  const RAM_TARGET_BYTES = 32 * 1024;
+  const FLASH_FREE_BYTES = 1500 * 1024;
 
   function update(dslText, packedBytecode, logArray) {
     const rawBytes = new TextEncoder().encode(dslText).length;
     const bcBytes = packedBytecode ? packedBytecode.length : 0;
     const compRules = packedBytecode ? global.Heatshrink.compress(packedBytecode) : new Uint8Array(0);
-    const logBytes = new Uint8Array(logArray.length * 8); // 8 bytes por evento compacto
+    const logBytes = new Uint8Array(logArray.length * 8);
     const compLog = global.Heatshrink.compress(logBytes);
 
-    const totalRamUsed = compRules.length + compLog.length + 2048; // +2KB overhead Micro-VM
-    const totalFlashUsed = compRules.length + compLog.length + 48; // +48B alma.soul
+    const totalRamUsed = compRules.length + compLog.length + 2048;
+    const totalFlashUsed = compRules.length + compLog.length + 48;
 
     const ramPct = Math.min(100, (totalRamUsed / RAM_TARGET_BYTES) * 100);
     const flashPct = Math.min(100, (totalFlashUsed / FLASH_FREE_BYTES) * 100);
@@ -1121,7 +1093,7 @@ ESP32_VISUALIZER_JS = r'''/*
 
 
 GITHUB_JUMP_JS = r'''/*
- * github_jump.js - Pulo Indivisivel (2 Botoes) via Gist Privado ou Repositorio Privado
+ * github_jump.js - Pulo Indivisivel (Gist Privado ou Repositorio Privado)
  */
 (function (global) {
   async function ghFetch(url, token, options = {}) {
@@ -1165,10 +1137,7 @@ GITHUB_JUMP_JS = r'''/*
     } else {
       const url = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}`;
       let sha = undefined;
-      try {
-        const cur = await ghFetch(url, cfg.token);
-        sha = cur.sha;
-      } catch {}
+      try { const cur = await ghFetch(url, cfg.token); sha = cur.sha; } catch {}
       const b64 = btoa(unescape(encodeURIComponent(content)));
       await ghFetch(url, cfg.token, {
         method: "PUT",
@@ -1191,7 +1160,6 @@ GITHUB_JUMP_JS = r'''/*
       if (pkg.estado === "EM_POSSE") {
         throw new Error("Bloqueado: pacote já está EM_POSSE de outro corpo (anti-clone)!");
       }
-      // Marca como EM_POSSE na doca
       pkg.estado = "EM_POSSE";
       await ghFetch("https://api.github.com/gists/" + cfg.gistId, cfg.token, {
         method: "PATCH",
@@ -1226,23 +1194,64 @@ GITHUB_JUMP_JS = r'''/*
 
 
 APP_JS = r'''/*
- * app.js - Orquestrador do Estagio 0 (WASM Alma + Motor + Regras + Pulo)
+ * app.js - Orquestrador Estagio 0 v2 (6 Botoes + Menu + Respiracao + Pulo Facil)
  */
 (async function () {
-  const DEFAULT_DSL = `# Regras iniciais do Pet-Relógio (Estágio 0)
-VAR humor = sorteio(1, 10)
-SE humor > 6 ENTÃO
-  rosto("( ^ ▽ ^ )")
-  falar("Estou animado hoje!")
-SENÃO
-  rosto("( • ‿ • )")
-  falar("Dia tranquilo no bolso.")
+  const TEMPLATE_6_BOTOES = `# Regras 6 Botões do Pet-Relógio (Estágio 0)
+# Variável "acao" recebe o item escolhido no menu com ◀ ▶ ✓
+SE acao == "carinho" ENTÃO
+  rosto("( ^ ▽ ^ ) ♥")
+  falar("Que bom te ver por aqui!")
+  log("Ação: carinho")
 FIM
-log("Ciclo executado com sucesso")`;
+SE acao == "triste" ENTÃO
+  rosto("( ; ‿ ; )")
+  falar("Tô com você. Aperte ★ se quiser respirar.")
+  log("Ação: triste")
+FIM
+SE acao == "ansioso" ENTÃO
+  rosto("( • _ • )")
+  falar("Devagar. Um passo de cada vez.")
+  log("Ação: ansioso")
+FIM
+SE acao == "legal" ENTÃO
+  rosto("★ ( ≧▽≦ ) ★")
+  falar("Mandou muito bem! Vou guardar isso!")
+  log("Ação: algo legal")
+FIM
+SE acao == "besteira" ENTÃO
+  rosto("( • ﹏ • )")
+  falar("Acontece. Respira e recomeça.")
+  log("Ação: besteira")
+FIM
+SE acao == "ciclo" ENTÃO
+  VAR humor = sorteio(1, 10)
+  SE humor > 5 ENTÃO
+    rosto("( ^ ‿ ^ )")
+    falar("Tudo firme no bolso!")
+  SENÃO
+    rosto("( • ‿ • )")
+    falar("Dia calmo por aqui.")
+  FIM
+  log("Ciclo completo executado")
+FIM`;
+
+  const MENU_ITEMS = [
+    { id: "carinho", label: "Oi / Carinho" },
+    { id: "triste", label: "Tô triste" },
+    { id: "ansioso", label: "Tô ansioso" },
+    { id: "legal", label: "Fiz algo legal" },
+    { id: "besteira", label: "Fiz besteira" },
+    { id: "respirar", label: "Respirar 4-4-4" },
+    { id: "ciclo", label: "Rodar Regras" }
+  ];
 
   let wasm = null;
   let compiled = null;
   let logs = PetStorage.loadLogs();
+  let menuIdx = 0;
+  let screenOn = true;
+  let breathTimer = null;
 
   function addLog(msg) {
     const ts = new Date().toLocaleTimeString("pt-BR");
@@ -1254,6 +1263,45 @@ log("Ciclo executado com sucesso")`;
     if (compiled) ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
   }
 
+  function stopBreathing() {
+    if (breathTimer) {
+      clearInterval(breathTimer);
+      breathTimer = null;
+    }
+  }
+
+  function startBreathing() {
+    if (!screenOn || PetStorage.isEmptyBody()) return;
+    stopBreathing();
+    const phases = [
+      { face: "(   o   )", msg: "Inspire fundo... (4s)" },
+      { face: "(  (O)  )", msg: "Segure o ar... (4s)" },
+      { face: "(   .   )", msg: "Solte devagar... (4s)" }
+    ];
+    let step = 0;
+    const renderPhase = () => {
+      const p = phases[step % phases.length];
+      document.getElementById("petFace").textContent = p.face;
+      document.getElementById("petSpeech").textContent = p.msg;
+      step++;
+    };
+    renderPhase();
+    addLog("Modo Respiração iniciado (★)");
+    breathTimer = setInterval(() => {
+      if (step >= 9) {
+        stopBreathing();
+        document.getElementById("petFace").textContent = "( • ‿ • )";
+        document.getElementById("petSpeech").textContent = "Respiração concluída. Tudo bem agora.";
+        return;
+      }
+      renderPhase();
+    }, 4000);
+  }
+
+  function updateMenuLabel() {
+    document.getElementById("menuLabel").textContent = MENU_ITEMS[menuIdx].label;
+  }
+
   function refreshHeader() {
     const empty = PetStorage.isEmptyBody();
     const born = wasm ? wasm.alma_is_born() : 0;
@@ -1261,22 +1309,31 @@ log("Ciclo executado com sucesso")`;
     const dot = document.getElementById("statusDot");
     const badge = document.getElementById("modeBadge");
     document.getElementById("genBadge").textContent = "gen_id: " + gen;
+    document.getElementById("powerBadge").textContent = "Tela: " + (screenOn ? "ON" : "OFF");
+
+    const screenEl = document.getElementById("watchScreen");
+    screenEl.classList.toggle("screen-off", !screenOn);
 
     if (empty) {
       dot.className = "dot empty";
       badge.textContent = "CORPO_VAZIO";
+      document.getElementById("watchState").textContent = "VAZIO";
       document.getElementById("petFace").textContent = "[ ⌂ ]";
-      document.getElementById("petSpeech").textContent = "Casinha vazia. Puxe da Doca para trazer o Pet de volta.";
+      document.getElementById("petSpeech").textContent = "Casinha vazia. Puxe na aba Pulo para trazer o Pet de volta.";
       document.getElementById("soulInfo").textContent = "Este corpo está vazio (CORPO_VAZIO).";
+      document.getElementById("btnBirth").disabled = false;
     } else if (born) {
       dot.className = "dot alive";
       badge.textContent = "ALMA VIVA";
+      document.getElementById("watchState").textContent = screenOn ? "ALMA" : "SONO";
       document.getElementById("soulInfo").textContent = "Alma única ativa em C/WASM (Seed secreta protegida).";
       document.getElementById("btnBirth").disabled = true;
     } else {
       dot.className = "dot";
       badge.textContent = "DUMMY";
+      document.getElementById("watchState").textContent = screenOn ? "DUMMY" : "SONO";
       document.getElementById("soulInfo").textContent = "Modo Boneco Dummy: teste à vontade antes do Nascimento Único.";
+      document.getElementById("btnBirth").disabled = false;
     }
   }
 
@@ -1286,7 +1343,7 @@ log("Ciclo executado com sucesso")`;
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 
-  // Restaura alma.soul salva localmente se existir
+  // Preserva alma ja nascida no localStorage
   const savedSoul = PetStorage.loadSoulBytes();
   if (savedSoul && !PetStorage.isEmptyBody()) {
     const ptr = wasm.alma_get_scratch_ptr();
@@ -1294,18 +1351,17 @@ log("Ciclo executado com sucesso")`;
     wasm.alma_import_soul(ptr);
   }
 
-  // Relogio
   setInterval(() => {
     document.getElementById("watchClock").textContent =
       new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }, 1000);
 
-  // Editor DSL
   const dslEl = document.getElementById("dslEditor");
-  dslEl.value = PetStorage.loadDSL(DEFAULT_DSL);
+  dslEl.value = PetStorage.loadDSL(TEMPLATE_6_BOTOES);
 
-  function compileAndRun() {
-    if (PetStorage.isEmptyBody()) return;
+  function compileAndRun(acaoId = "ciclo") {
+    if (PetStorage.isEmptyBody() || !screenOn) return;
+    stopBreathing();
     const status = document.getElementById("compileStatus");
     try {
       compiled = DSLCompiler.compile(dslEl.value);
@@ -1327,7 +1383,7 @@ log("Ciclo executado com sucesso")`;
           }
           return Math.floor(Math.random() * (max - min + 1)) + min;
         }
-      });
+      }, { acao: acaoId, menu: menuIdx });
       ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
     } catch (err) {
       status.textContent = err.message;
@@ -1335,14 +1391,63 @@ log("Ciclo executado com sucesso")`;
     }
   }
 
-  document.getElementById("btnCompileRun").onclick = compileAndRun;
-  document.getElementById("btnA").onclick = compileAndRun;
-  document.getElementById("btnB").onclick = compileAndRun;
-  document.getElementById("btnC").onclick = () => {
-    if (PetStorage.isEmptyBody()) return;
-    document.getElementById("petFace").textContent = "( - ‿ - ) zZ";
-    document.getElementById("petSpeech").textContent = "Descansando no bolso...";
-    addLog("Botão C: descanso");
+  // 6 BOTÕES FÍSICOS
+  document.getElementById("btnLeft").onclick = () => {
+    if (!screenOn || PetStorage.isEmptyBody()) return;
+    stopBreathing();
+    menuIdx = (menuIdx - 1 + MENU_ITEMS.length) % MENU_ITEMS.length;
+    updateMenuLabel();
+  };
+
+  document.getElementById("btnRight").onclick = () => {
+    if (!screenOn || PetStorage.isEmptyBody()) return;
+    stopBreathing();
+    menuIdx = (menuIdx + 1) % MENU_ITEMS.length;
+    updateMenuLabel();
+  };
+
+  document.getElementById("btnOk").onclick = () => {
+    if (!screenOn || PetStorage.isEmptyBody()) return;
+    const item = MENU_ITEMS[menuIdx];
+    if (item.id === "respirar") {
+      startBreathing();
+    } else {
+      compileAndRun(item.id);
+    }
+  };
+
+  document.getElementById("btnBack").onclick = () => {
+    if (!screenOn || PetStorage.isEmptyBody()) return;
+    stopBreathing();
+    menuIdx = 0;
+    updateMenuLabel();
+    document.getElementById("petFace").textContent = "( • ‿ • )";
+    document.getElementById("petSpeech").textContent = "Voltou ao menu principal.";
+  };
+
+  document.getElementById("btnStar").onclick = () => startBreathing();
+
+  document.getElementById("btnPower").onclick = () => {
+    stopBreathing();
+    screenOn = !screenOn;
+    refreshHeader();
+    if (!screenOn) {
+      document.getElementById("petFace").textContent = "[ TELA OFF ]";
+      document.getElementById("petSpeech").textContent = "Modo bolso. Aperte ⏻ para acordar.";
+      addLog("Tela desligada (Modo Bolso)");
+    } else if (!PetStorage.isEmptyBody()) {
+      document.getElementById("petFace").textContent = "( • ‿ • )";
+      document.getElementById("petSpeech").textContent = "Acordei! Use ◀ ▶ e ✓.";
+      addLog("Tela ligada");
+    }
+  };
+
+  document.getElementById("btnCompileRun").onclick = () => compileAndRun("ciclo");
+  document.getElementById("btnLoadTemplate").onclick = () => {
+    if (confirm("Substituir o texto atual do editor pelo modelo de 6 botões?")) {
+      dslEl.value = TEMPLATE_6_BOTOES;
+      compileAndRun("carinho");
+    }
   };
 
   document.getElementById("btnBirth").onclick = () => {
@@ -1375,12 +1480,101 @@ log("Ciclo executado com sucesso")`;
   };
 
   document.getElementById("btnCopyPrompt").onclick = async () => {
-    const prompt = `Edite/melhore as regras DSL do meu Pet-Relógio.\nComandos válidos: VAR x = ..., SE cond ENTÃO / SENÃO / FIM, REPITA N / FIM, falar("..."), rosto("..."), log("..."), sorteio(min, max).\n\nREGRAS ATUAIS:\n${dslEl.value}\n\nÚLTIMOS LOGS:\n${logs.slice(-10).join("\n")}`;
+    const prompt = `Edite/melhore as regras DSL do meu Pet-Relógio.\nA variável "acao" recebe: "carinho", "triste", "ansioso", "legal", "besteira", "ciclo".\nComandos: VAR x = ..., SE cond ENTÃO / SENÃO / FIM, REPITA N / FIM, falar("..."), rosto("..."), log("..."), sorteio(min, max).\n\nREGRAS ATUAIS:\n${dslEl.value}\n\nÚLTIMOS LOGS:\n${logs.slice(-10).join("\n")}`;
     await navigator.clipboard.writeText(prompt);
-    addLog("Prompt + Regras copiados para a área de transferência!");
+    addLog("Prompt + Regras copiados!");
   };
 
-  // Config GitHub Pulo
+  // Monta pacote unico de Pulo
+  function buildJumpPackage(estado) {
+    if (!wasm.alma_is_born()) throw new Error("Faça o Nascimento Único antes de pular.");
+    if (!compiled) compileAndRun("ciclo");
+    const ptr = wasm.alma_get_scratch_ptr();
+    wasm.alma_export_soul(ptr);
+    const soulBytes = new Uint8Array(wasm.memory.buffer, ptr, 48).slice();
+    const { compRules, compLog } = ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
+    return {
+      estado,
+      gen_id: wasm.alma_get_gen_id(),
+      alma_soul_b64: PetStorage.toB64(soulBytes),
+      regras_dsl: dslEl.value,
+      regras_hs_b64: PetStorage.toB64(compRules),
+      log_hs_b64: PetStorage.toB64(compLog),
+      logs_texto: logs.slice(-40)
+    };
+  }
+
+  function applyJumpPackage(pkg) {
+    const soulBytes = PetStorage.fromB64(pkg.alma_soul_b64);
+    const ptr = wasm.alma_get_scratch_ptr();
+    new Uint8Array(wasm.memory.buffer, ptr, 48).set(soulBytes);
+    if (!wasm.alma_import_soul(ptr)) throw new Error("CRC32 inválido no alma.soul!");
+    PetStorage.saveSoulBytes(soulBytes);
+    PetStorage.setEmptyBody(false);
+    dslEl.value = pkg.regras_dsl || TEMPLATE_6_BOTOES;
+    logs = pkg.logs_texto || [];
+    PetStorage.saveLogs(logs);
+    refreshHeader();
+    compileAndRun("carinho");
+  }
+
+  // JEITO RÁPIDO (SEM TOKEN)
+  document.getElementById("btnQuickExport").onclick = () => {
+    const st = document.getElementById("quickJumpStatus");
+    try {
+      const pkg = buildJumpPackage("PACOTE_UNICO");
+      const json = JSON.stringify(pkg);
+      const blob = new Blob([json], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `pet_gen${pkg.gen_id}.soulpkg`;
+      a.click();
+      document.getElementById("quickPkgBox").value = json;
+      PetStorage.wipeLocalPet();
+      refreshHeader();
+      st.textContent = "Arquivo .soulpkg baixado! Este aparelho agora é CORPO_VAZIO.";
+    } catch (e) {
+      st.textContent = "Erro: " + e.message;
+    }
+  };
+
+  document.getElementById("btnQuickCopy").onclick = async () => {
+    const st = document.getElementById("quickJumpStatus");
+    try {
+      const pkg = buildJumpPackage("PACOTE_UNICO");
+      const json = JSON.stringify(pkg);
+      document.getElementById("quickPkgBox").value = json;
+      await navigator.clipboard.writeText(json);
+      PetStorage.wipeLocalPet();
+      refreshHeader();
+      st.textContent = "Código copiado! Cole no outro aparelho. Aqui ficou CORPO_VAZIO.";
+    } catch (e) {
+      st.textContent = "Erro: " + e.message;
+    }
+  };
+
+  document.getElementById("quickFileInput").onchange = async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    document.getElementById("quickPkgBox").value = await file.text();
+    document.getElementById("quickJumpStatus").textContent = "Arquivo carregado! Clique em '2. Receber Pet Aqui'.";
+  };
+
+  document.getElementById("btnQuickImport").onclick = () => {
+    const st = document.getElementById("quickJumpStatus");
+    try {
+      const raw = document.getElementById("quickPkgBox").value.trim();
+      if (!raw) throw new Error("Cole o código ou escolha um arquivo .soulpkg primeiro.");
+      const pkg = JSON.parse(raw);
+      applyJumpPackage(pkg);
+      document.getElementById("quickPkgBox").value = "";
+      st.textContent = "Pet recebido neste aparelho! gen_id=" + pkg.gen_id;
+    } catch (e) {
+      st.textContent = "Erro: " + e.message;
+    }
+  };
+
+  // JEITO AUTOMÁTICO (GITHUB)
   const dockMode = document.getElementById("dockMode");
   const ghToken = document.getElementById("ghToken");
   const ghGistId = document.getElementById("ghGistId");
@@ -1414,31 +1608,25 @@ log("Ciclo executado com sucesso")`;
     return cfg;
   }
 
+  document.getElementById("btnCopyGistId").onclick = async () => {
+    if (ghGistId.value.trim()) {
+      await navigator.clipboard.writeText(ghGistId.value.trim());
+      document.getElementById("jumpStatus").textContent = "Gist ID copiado!";
+    }
+  };
+
   document.getElementById("btnDropDock").onclick = async () => {
     const st = document.getElementById("jumpStatus");
     try {
       const cfg = readCfg();
       if (!cfg.token) throw new Error("Informe o GitHub Token.");
-      if (!wasm.alma_is_born()) throw new Error("Faça o Nascimento Único antes de soltar na Doca.");
-      const ptr = wasm.alma_get_scratch_ptr();
-      wasm.alma_export_soul(ptr);
-      const soulBytes = new Uint8Array(wasm.memory.buffer, ptr, 48).slice();
-      const { compRules, compLog } = ESP32Visualizer.update(dslEl.value, compiled.packed, logs);
-      const pkg = {
-        estado: "NA_DOCA",
-        gen_id: wasm.alma_get_gen_id(),
-        alma_soul_b64: PetStorage.toB64(soulBytes),
-        regras_dsl: dslEl.value,
-        regras_hs_b64: PetStorage.toB64(compRules),
-        log_hs_b64: PetStorage.toB64(compLog),
-        logs_texto: logs.slice(-40)
-      };
+      const pkg = buildJumpPackage("NA_DOCA");
       const res = await GitHubJump.dropToDock(cfg, pkg);
       if (res.gistId) ghGistId.value = res.gistId;
       readCfg();
       PetStorage.wipeLocalPet();
       refreshHeader();
-      st.textContent = "Solto na Doca! Este aparelho agora é CORPO_VAZIO.";
+      st.textContent = "Solto na Doca! Guarde o Gist ID e puxe no outro aparelho.";
     } catch (e) {
       st.textContent = "Erro: " + e.message;
     }
@@ -1450,18 +1638,8 @@ log("Ciclo executado com sucesso")`;
       const cfg = readCfg();
       if (!cfg.token) throw new Error("Informe o GitHub Token.");
       const pkg = await GitHubJump.pullFromDock(cfg);
-      const soulBytes = PetStorage.fromB64(pkg.alma_soul_b64);
-      const ptr = wasm.alma_get_scratch_ptr();
-      new Uint8Array(wasm.memory.buffer, ptr, 48).set(soulBytes);
-      if (!wasm.alma_import_soul(ptr)) throw new Error("CRC32 inválido no alma.soul!");
-      PetStorage.saveSoulBytes(soulBytes);
-      PetStorage.setEmptyBody(false);
-      dslEl.value = pkg.regras_dsl || DEFAULT_DSL;
-      logs = pkg.logs_texto || [];
-      PetStorage.saveLogs(logs);
-      refreshHeader();
-      compileAndRun();
-      st.textContent = "Puxado com sucesso! gen_id=" + pkg.gen_id;
+      applyJumpPackage(pkg);
+      st.textContent = "Puxado da Doca com sucesso! gen_id=" + pkg.gen_id;
     } catch (e) {
       st.textContent = "Erro: " + e.message;
     }
@@ -1478,11 +1656,12 @@ log("Ciclo executado com sucesso")`;
   });
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(() => {});
   }
 
+  updateMenuLabel();
   refreshHeader();
-  compileAndRun();
+  compileAndRun("ciclo");
 })();
 '''
 
@@ -1499,7 +1678,7 @@ MANIFEST_JSON = r'''{
 '''
 
 
-SW_JS = r'''const CACHE = "pet-relogio-e0-v1";
+SW_JS = r'''const CACHE = "pet-relogio-e0-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -1516,12 +1695,30 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (e) => {
+  self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (e) => {
   if (e.request.url.includes("api.github.com")) return;
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+  // Network-first: garante atualizacao imediata do GitHub Pages sem apagar localStorage
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
 });
 '''
 
@@ -1569,7 +1766,6 @@ class TestStage0(unittest.TestCase):
         ok = self.exp["alma_init_birth"](self.store, 11, 22, 33, 44, 55, 66, 77, 88, 1700000000)
         self.assertEqual(ok, 1)
         self.assertEqual(self.exp["alma_is_born"](self.store), 1)
-        # Nao permite segundo nascimento
         self.assertEqual(self.exp["alma_init_birth"](self.store, 1, 2, 3, 4, 5, 6, 7, 8, 1700000001), 0)
 
         rolls = [self.exp["alma_roll_u32"](self.store) for _ in range(10)]
@@ -1589,17 +1785,18 @@ class TestStage0(unittest.TestCase):
         mem = self.exp["memory"]
         soul_bytes = bytes(mem.read(self.store, ptr, ptr + 48))
         self.assertEqual(soul_bytes[:4], b"ALMA")
-
-        # Importa valido
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 1)
 
-        # Corrompe 1 byte -> deve falhar no CRC32
         corrupted = bytearray(soul_bytes)
         corrupted[20] ^= 0xFF
         mem.write(self.store, bytes(corrupted), ptr)
         self.assertEqual(self.exp["alma_import_soul"](self.store, ptr), 0)
 
-    def test_docs_assets_exist(self):
+    def test_six_buttons_and_assets_exist(self):
+        html = (DOCS / "index.html").read_text(encoding="utf-8")
+        for btn_id in ["btnLeft", "btnOk", "btnRight", "btnBack", "btnStar", "btnPower"]:
+            self.assertIn(btn_id, html)
+
         required = [
             DOCS / "index.html",
             DOCS / "manifest.json",
@@ -1657,7 +1854,7 @@ def compile_wasm() -> None:
 
 
 def main() -> int:
-    print("=== Gerando Estágio 0 (docs/ para GitHub Pages) ===")
+    print("=== Atualizando Estágio 0 v2 (6 Botões + Pulo Facilitado) ===")
     write_file(SRC_DIR / "alma_core.c", ALMA_CORE_C)
     write_file(DOCS_DIR / "index.html", INDEX_HTML)
     write_file(CSS_DIR / "style.css", STYLE_CSS)
@@ -1683,13 +1880,10 @@ def main() -> int:
     if not result.wasSuccessful():
         return 1
 
-    print("\n=== Tudo pronto e validado! ===")
-    print("1. Para testar localmente agora: python -m http.server 8000 -d docs")
-    print("2. Para publicar no GitHub Pages: git add . && git commit -m \"Estagio 0\" && git push")
-    print("3. No GitHub: Settings -> Pages -> Branch: main | Folder: /docs")
+    print("\n=== Atualizado com sucesso (Alma existente preservada)! ===")
+    print("Suba pro GitHub Pages: git add . && git commit -m \"Estagio 0 v2 - 6 botoes\" && git push")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-    

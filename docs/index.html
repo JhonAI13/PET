@@ -17,34 +17,45 @@
     </div>
     <div class="top-meta">
       <span id="genBadge">gen_id: 0</span>
-      <span id="offlineBadge">Offline Ready</span>
+      <span id="powerBadge">Tela: ON</span>
     </div>
   </header>
 
   <main class="dashboard">
-    <!-- ABA 1: PET / RELÓGIO -->
+    <!-- ABA 1: PET / RELÓGIO DE 6 BOTÕES -->
     <section class="panel active" data-tab="pet">
       <div class="card watch-card">
         <div class="watch-bezel">
           <div class="watch-screen" id="watchScreen">
             <div class="watch-header">
               <span id="watchClock">00:00</span>
-              <span id="watchState">OK</span>
+              <span id="watchState">ATIVO</span>
             </div>
             <pre class="pet-face" id="petFace">( • ‿ • )</pre>
-            <div class="pet-speech" id="petSpeech">Modo Dummy ativo. Teste tudo antes do Nascimento Único!</div>
+            <div class="pet-speech" id="petSpeech">Use ◀ ▶ para escolher e ✓ para confirmar.</div>
+            <div class="watch-menu-bar" id="watchMenuBar">
+              <span>◀</span>
+              <strong id="menuLabel">Oi / Carinho</strong>
+              <span>▶</span>
+            </div>
           </div>
-          <div class="watch-buttons">
-            <button class="hw-btn" id="btnA" title="Botão A (Interagir)">A · Interagir</button>
-            <button class="hw-btn" id="btnB" title="Botão B (Ciclo)">B · Ciclo</button>
-            <button class="hw-btn" id="btnC" title="Botão C (Descansar)">C · Descanso</button>
+
+          <!-- 6 BOTÕES DO RELÓGIO -->
+          <div class="watch-buttons-6">
+            <button class="hw-btn" id="btnLeft" title="Esquerda">◀</button>
+            <button class="hw-btn hw-ok" id="btnOk" title="Confirmar">✓ OK</button>
+            <button class="hw-btn" id="btnRight" title="Direita">▶</button>
+
+            <button class="hw-btn" id="btnBack" title="Voltar / Cancelar">↩ Voltar</button>
+            <button class="hw-btn hw-star" id="btnStar" title="Respiração Guiada">★ Respirar</button>
+            <button class="hw-btn hw-power" id="btnPower" title="Ligar / Desligar Tela">⏻ Tela</button>
           </div>
         </div>
       </div>
 
       <div class="card soul-card">
         <h3>Identidade &amp; Alma (C / WASM)</h3>
-        <p class="muted" id="soulInfo">Rodando no modo Boneco Dummy (sem alma fixa).</p>
+        <p class="muted" id="soulInfo">Carregando Alma...</p>
         <div class="btn-row">
           <button class="btn primary" id="btnBirth">Nascimento Único</button>
           <button class="btn secondary" id="btnTestRoll">Testar Sorteio</button>
@@ -59,6 +70,7 @@
         <div class="card-head">
           <h3>Regras (DSL → Bytecode)</h3>
           <div class="btn-row">
+            <button class="btn ghost" id="btnLoadTemplate">Modelo 6 Botões</button>
             <button class="btn secondary" id="btnCompileRun">Compilar &amp; Rodar</button>
             <button class="btn primary" id="btnCopyPrompt">Copiar p/ IA</button>
           </div>
@@ -121,29 +133,68 @@
       </div>
     </section>
 
-    <!-- ABA 4: PULO GITHUB -->
+    <!-- ABA 4: PULO FACILITADO -->
     <section class="panel" data-tab="jump">
       <div class="card">
-        <h3>Pulo Indivisível via GitHub</h3>
-        <p class="muted">O token fica salvo apenas localmente no navegador deste aparelho.</p>
+        <h3>Como funciona o Pulo (Sem Clones)</h3>
+        <ol class="steps-list">
+          <li><strong>No aparelho atual (ex: PC):</strong> você <em>Solta</em> o Pet. Este aparelho vira casinha vazia (<code>CORPO_VAZIO</code>).</li>
+          <li><strong>No outro aparelho (ex: Galaxy A36):</strong> você <em>Puxa</em> o mesmo pacote. A Alma continua exatamente a mesma!</li>
+        </ol>
+      </div>
+
+      <!-- MODO A: PULO RÁPIDO SEM TOKEN -->
+      <div class="card">
+        <h3>Jeito Rápido (Sem Token — Código ou Arquivo)</h3>
+        <p class="muted">Gera um pacote único, esvazia este aparelho e você envia o código/arquivo pro A36.</p>
+        <div class="btn-row">
+          <button class="btn danger" id="btnQuickExport">1. Soltar &amp; Baixar .soulpkg</button>
+          <button class="btn secondary" id="btnQuickCopy">Soltar &amp; Copiar Código</button>
+        </div>
+        <textarea id="quickPkgBox" rows="3" placeholder="Cole aqui o código de pulo recebido ou escolha o arquivo .soulpkg abaixo..."></textarea>
+        <div class="btn-row">
+          <label class="btn secondary file-btn">
+            Escolher .soulpkg
+            <input type="file" id="quickFileInput" accept=".soulpkg,.json" hidden />
+          </label>
+          <button class="btn primary" id="btnQuickImport">2. Receber Pet Aqui</button>
+        </div>
+        <div class="mini-out" id="quickJumpStatus">Pronto para pulo rápido.</div>
+      </div>
+
+      <!-- MODO B: PULO AUTOMÁTICO VIA GITHUB -->
+      <div class="card">
+        <h3>Jeito Automático (Doca GitHub)</h3>
+        <details class="help-details">
+          <summary>Não sabe pegar o Token? Clique aqui (30 segundos)</summary>
+          <p class="muted">
+            1. Acesse <code>github.com/settings/tokens</code> → <strong>Tokens (classic)</strong> → <strong>Generate new token</strong>.<br/>
+            2. Marque só a caixinha <strong>gist</strong> e gere.<br/>
+            3. Cole o token no PC e clique em <strong>Soltar na Doca</strong>. Vai aparecer um <strong>Gist ID</strong>.<br/>
+            4. No Galaxy A36, cole o mesmo Token + Gist ID e clique em <strong>Puxar da Doca</strong>.
+          </p>
+        </details>
 
         <label class="field">
           <span>Modo da Doca</span>
           <select id="dockMode">
-            <option value="gist">GitHub Gist Privado (Mais simples)</option>
+            <option value="gist">GitHub Gist Privado (Mais fácil)</option>
             <option value="repo">Repositório Privado (Dispara Actions)</option>
           </select>
         </label>
 
         <label class="field">
-          <span>GitHub Token (PAT)</span>
+          <span>GitHub Token (salvo só neste navegador)</span>
           <input type="password" id="ghToken" placeholder="ghp_... ou github_pat_..." />
         </label>
 
         <div id="gistFields">
           <label class="field">
-            <span>Gist ID (vazio = cria novo ao Soltar)</span>
-            <input type="text" id="ghGistId" placeholder="ex: a1b2c3d4e5f6..." />
+            <span>Gist ID (deixe vazio na 1ª vez no PC)</span>
+            <div class="inline-field">
+              <input type="text" id="ghGistId" placeholder="Gerado ao Soltar pela 1ª vez" />
+              <button class="btn ghost" id="btnCopyGistId" type="button">Copiar</button>
+            </div>
           </label>
         </div>
 
@@ -159,7 +210,7 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn danger" id="btnDropDock">1. Soltar na Doca (Esvaziar Aqui)</button>
+          <button class="btn danger" id="btnDropDock">1. Soltar na Doca</button>
           <button class="btn primary" id="btnPullDock">2. Puxar da Doca</button>
         </div>
 
@@ -168,7 +219,6 @@
     </section>
   </main>
 
-  <!-- Navegação inferior para Galaxy A36 / Mobile -->
   <nav class="mobile-nav">
     <button class="nav-btn active" data-target="pet">Pet</button>
     <button class="nav-btn" data-target="rules">Regras/IA</button>
